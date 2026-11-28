@@ -19,7 +19,7 @@ def carried_to_open():
 
 def delegated_to_column() -> bool:
 	"""Whether the old `delegated_to` column is still in the table. Read from the database each time: `frappe.db.has_column` caches the table's columns."""
-	return bool(frappe.db.sql("show columns from `tabLife Task` like 'delegated_to'"))
+	return bool(frappe.db.sql("show columns from `tabLife Task` like 'delegated_to'"))  # schema query: has_column caches, and qb has no SHOW COLUMNS
 
 
 def delegated_to_hand_off():
