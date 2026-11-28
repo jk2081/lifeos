@@ -1377,7 +1377,7 @@ class TestSimpleTaskCardPatch(LifeTestCase):
 	def setUp(self):
 		super().setUp()
 		if not frappe.db.has_column("Life Task", "delegated_to"):  # a site made after the column was dropped
-			frappe.db.add_column("Life Task", "delegated_to", "varchar(140)")
+			frappe.db.sql_ddl("alter table `tabLife Task` add column `delegated_to` varchar(140)")
 		self.asha = self.make("Life Person", full_name="i160 Asha").name
 
 	def delegate(self, title, status):
