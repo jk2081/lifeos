@@ -45,6 +45,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | one assistant: the owner's requests through an agent, the gate, `tasks_add`/`events_add`, Activity's Assistant rows, the name and the failed job | `test_agents.TestOneAssistant`, `test_permissions.TestOnlyTheOwnerIsTheOwner` | `BRAIN.73`, `SETTINGS.45`, `SETTINGS.46` |
 | Chat finishes, reopens and merges tasks, each with Undo (`finish_task`, `reopen_task`, `merge_tasks`) | `test_agents.TestFlow` | `TODAY.82` |
 | Chat writes a message to a person and sends it only on Send or yes (`message`, `send_message`, `edit_message`; the draft card) | `test_agents.TestMessageDrafts` | `TODAY.83` |
+| What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
@@ -157,6 +158,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.94` an all-day event's Key date is a pressed, non-solid toggle saying "Shown on Month and Year · set automatically"; pressing it says "Only on Day and Week" and the event leaves Month
 - `TODAY.95` a Google event's Hide here says "Stays in Google Calendar"; hidden, it reads Show here and "Hidden in Life OS", and the event leaves Day and Week
 - `TODAY.96` Google is named only in the source line, under Hide here and in the Notes line; the empty Notes line is "No notes yet. Notes stay in Life OS; Google never sees them."
+- `TODAY.97` a task made in Chat shows "From Chat, <date>" on its card
 - `TODAY.91` the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1 and has the strongest text, in both themes
 - `TODAY.81` in a task's pane the goal picker is searchable: typing part of a goal's title filters it
 - `TODAY.82` Chat: "mark it done" on a task open in the Drawer: the Done list shows the line with Undo and the task leaves the open list
@@ -397,6 +399,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.55` on an empty space every Library list (Everything, Pages, People, Files) shows `[data-empty]` with one line and at most one action
 - `LIBRARY.56` Everything and People use the shared filter bar; a chosen filter is in the address and survives a reload
 - `LIBRARY.58` Library's place tabs show one line, at 390 and 1440 px in light and dark
+- `LIBRARY.59` a page made in Chat shows Sources 1 as "Chat · date · title" and the row opens that chat in the Drawer, at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` ⋯ › Hand off… opens the same dialog and person picker

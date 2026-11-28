@@ -123,6 +123,9 @@ def _adopt_unresolved(doc, field):
 
 
 def title_of(doctype, name):
+	if doctype == "Life Ask Thread":  # a chat that is gone has no title (issue 162); one with no title is still a chat
+		found = frappe.db.get_value(doctype, name, "title", as_dict=True)
+		return None if not found else (found.title or "Untitled chat")
 	field = LINKABLE.get(doctype) or "title"
 	if frappe.get_meta(doctype).has_field(field):
 		return frappe.db.get_value(doctype, name, field)

@@ -6,8 +6,8 @@
         :label="note.collection === 'Wiki' ? 'Keep in My notes' : 'Hand to the wiki'" data-move-collection @click="move" /></div>
     </template>
     <section v-if="on('sources')" data-wiki-sources>
-      <Card flush><Row v-for="s in note.sources" :key="s.doctype + s.name" :pane="(s.doctype === 'Life Chat Log' ? 'chat:' : 'source:') + s.name" :label="s.title">
-        <div class="min-w-0 flex-1"><div class="break-words text-base-medium text-ink-gray-9">{{ s.title || s.name }}</div><div class="text-sm text-ink-gray-6">{{ s.doctype === 'Life Chat Log' ? 'AI chat' : 'Source' }}<template v-if="s.added_on"> · added {{ s.added_on }}</template></div></div></Row>
+      <Card flush><Row v-for="s in note.sources" :key="s.doctype + s.name" :pane="sourcePane(s)" :label="sourceLabel(s)" :data-source-chat="s.doctype === 'Life Ask Thread' ? s.name : undefined">
+        <div class="min-w-0 flex-1"><div class="break-words text-base-medium text-ink-gray-9">{{ sourceLabel(s) }}</div><div class="text-sm text-ink-gray-6" v-if="s.doctype !== 'Life Ask Thread'">{{ s.doctype === 'Life Chat Log' ? 'AI chat' : 'Source' }}<template v-if="s.added_on"> · added {{ s.added_on }}</template></div></div></Row>
         <EmptyState line="No sources yet. A wiki page cites the sources it was written from." v-if="!note.sources.length" /></Card></section>
     <section v-if="on('history')" data-wiki-history>
       <Card flush><Row v-for="c in history" :key="c.name" :pane="'change:' + c.name" :label="c.change_type + ' by ' + c.by">
@@ -27,7 +27,7 @@ import Row from '@/components/ui/Row.vue'
 import NoteEditor from '@/components/NoteEditor.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { Button } from 'frappe-ui'
-import { dateTime } from '@/lib/dates'
+import { dateTime, short } from '@/lib/dates'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { recordChanged } from '@/lib/pane'
@@ -45,6 +45,16 @@ const canRestore = computed(() => store.spaces.find((s) => s.name === note.value
 const writable = computed(() => canRestore.value && !note.value?.is_archived)
 const movable = computed(() => writable.value && !store.isAgent && !note.value?.is_rules)
 const history = ref([])
+// a chat Chat made the page in reads "Chat · 28 Nov · its title"; a deleted one "A chat (deleted)" and opens nothing (issue 162)
+function sourceLabel(s) {
+  if (s.doctype !== 'Life Ask Thread') return s.title || s.name
+  return s.title ? ['Chat', short(s.added_on), s.title].filter(Boolean).join(' · ') : 'A chat (deleted)'
+}
+function sourcePane(s) {
+  if (s.doctype === 'Life Ask Thread') return s.title ? 'ask:' + s.name : undefined
+  return (s.doctype === 'Life Chat Log' ? 'chat:' : 'source:') + s.name
+}
+
 async function move() {
   const to = note.value.collection === 'Wiki' ? 'My notes' : 'Wiki'
   const res = await tryCall(() => itemData.wiki.move({ name: note.value.name, to }), to === 'Wiki' ? 'Handed to the wiki.' : 'Kept in My notes. Agents can no longer change it.')
@@ -61,7 +71,7 @@ onMounted(async () => {
       tabs: wiki
         ? [{ value: 'note', label: 'Page' }, { value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' },
           { value: 'links', label: 'Links', count: l.length, noun: 'linked records' }, { value: 'history', label: 'History', count: history.value.length, noun: 'changes' }]
-        : [{ value: 'note', label: 'Note' }, ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
+        : [{ value: 'note', label: 'Note' }, ...(n.sources.length ? [{ value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' }] : []), ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
           { value: 'links', label: 'Links', count: l.length, noun: 'linked records' }] })
   } catch (e) {
     emit('missing')

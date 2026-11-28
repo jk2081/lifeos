@@ -9,6 +9,7 @@ from frappe.query_builder import functions as fn
 from frappe.utils import add_days, getdate, today
 
 from lifeos.goals import cycles
+from lifeos.library import chat_source
 from lifeos.tasks import datewords
 from lifeos.web import gone_names
 from lifeos import permissions
@@ -27,7 +28,9 @@ def decorate(rows):
 	areas = names_map("Life Area", [r.area for r in rows], "area_name")
 	goals = names_map("Life Goal", [r.goal for r in rows], "title")
 	sources = names_map("Life Inbox Item", [r.inbox_item for r in rows], "title")
+	chats = chat_source.of_records("Life Task", [r.name for r in rows])
 	for r in rows:
+		r["from_chat"] = chats.get(r.name)  # the chat it was made in (issue 162): {thread, title, date, deleted}
 		r["area_name"], r["goal_title"] = areas.get(r.area), goals.get(r.goal)
 		r["source_title"] = sources.get(r.inbox_item)
 		for k in ("due_date", "creation", "completed_on", "last_touched_on"):
