@@ -609,9 +609,9 @@ class TestCleanup(IntegrationTestCase):
 	def test_patches_txt_lists_only_the_search_index_and_chat_patches_and_a_site_installs_and_migrates(self):
 		# issue 98: one patch indexes the records that exist for Global Search; issue 119: one moves Ask's messages to the threads; the schema still comes from the DocTypes
 		lines = [x.strip() for x in (APP_cleanup / "patches.txt").read_text().splitlines()]
-		self.assertEqual([x for x in lines if x and not x.startswith(("#", "["))], ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat"])
-		self.assertEqual(sorted(p.name for p in (APP_cleanup / "patches").glob("*.py")), ["__init__.py", "ask_threads_to_chat.py", "index_global_search.py"])  # glob order is the file system's
-		self.assertEqual(get_patches_from_app("lifeos"), ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat"])
+		self.assertEqual([x for x in lines if x and not x.startswith(("#", "["))], ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card"])
+		self.assertEqual(sorted(p.name for p in (APP_cleanup / "patches").glob("*.py")), ["__init__.py", "ask_threads_to_chat.py", "index_global_search.py", "simple_task_card.py"])  # glob order is the file system's
+		self.assertEqual(get_patches_from_app("lifeos"), ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card"])
 		install.after_migrate()
 		install.after_migrate()  # again: the schema comes from the DocTypes and setup is repeatable
 

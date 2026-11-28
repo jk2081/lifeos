@@ -90,7 +90,7 @@ class TestInboxPipeline(InboxCase):
 			{"kind": "Task", "payload": {"title": "Sets owner", "owner": "Administrator"}},
 			{"kind": "Task", "payload": {"title": "Other space", "space": SHARED}},
 			{"kind": "Task", "payload": {"title": "Unknown field", "docstatus": 1}},
-			{"kind": "Task", "payload": {"priority": "I"}},
+			{"kind": "Task", "payload": {"waiting_on": "Ravi"}},
 			{"kind": "Task", "payload": {"title": "Bad date", "due_date": "next Friday"}},
 			{"kind": "Task", "payload": {"title": "Foreign area", "area": self.shared_areas["Family"]}},
 			{"kind": "Vault Document", "payload": {"title": "PAN", "number_last4": "ABCDE1234F"}},
@@ -212,9 +212,9 @@ class TestReview(InboxCase):
 
 	def test_edit_then_accept(self):
 		item, props = self.submit([{"kind": "Task", "payload": {"title": "Generic promotion [?]", "area": "Personal"}, "confidence": 0.41}])
-		out = review.decide(props[0], "accept", payload={"title": "Genetic promotion plan", "area": "Tea", "also_in": ["Money"], "priority": "II"})
+		out = review.decide(props[0], "accept", payload={"title": "Genetic promotion plan", "area": "Tea", "also_in": ["Money"], "due_date": "2026-12-01"})
 		task = frappe.get_doc("Life Task", out["created_name"])
-		self.assertEqual((task.title, task.area, task.priority), ("Genetic promotion plan", self.areas["Tea"], "II"))
+		self.assertEqual((task.title, task.area, str(task.due_date)), ("Genetic promotion plan", self.areas["Tea"], "2026-12-01"))
 		self.assertEqual([r.area for r in task.also_in], [self.areas["Money"]])
 
 	def test_edited_payload_is_validated(self):
@@ -246,7 +246,7 @@ class TestReview(InboxCase):
 		claimed = self.claim(title="Everything", source_type="Journal Photo")
 		attach("Life Inbox Item", claimed["name"], "page-187.png", b"\x89PNG fake")
 		out = inbox.submit_result(claimed["name"], transcript_md="Goal Oct to Dec", summary_md="s", proposals=[
-			{"kind": "Task", "payload": {"title": "Visit leased gardens", "area": "Tea", "goal": "Close open loops", "priority": "I"}},
+			{"kind": "Task", "payload": {"title": "Visit leased gardens", "area": "Tea", "goal": "Close open loops"}},
 			{"kind": "Event", "payload": {"subject": "Golf round", "starts_on": "2026-11-14 07:00:00"}},
 			{"kind": "Important Date", "payload": {"title": "Ruchi", "day": 14, "month": 1, "kind": "Birthday"}},
 			{"kind": "Note", "payload": {"title": "New crops by estate", "content_md": "pepper", "area": "Tea", "also_in": ["Money"]}},
@@ -264,7 +264,7 @@ class TestReview(InboxCase):
 		self.assertTrue(all(p.status == "Accepted" and p.decided_by == OWNER for p in made.values()))
 
 		task = frappe.get_doc("Life Task", made["Task"].created_name)
-		self.assertEqual((task.goal, task.priority, task.inbox_item), (goal.name, "I", claimed["name"]))
+		self.assertEqual((task.goal, task.inbox_item), (goal.name, claimed["name"]))
 		event = frappe.get_doc("Event", made["Event"].created_name)
 		self.assertEqual((event.subject, event.life_space, event.event_type), ("Golf round", PRIVATE, "Public"))
 		date = frappe.get_doc("Event", made["Important Date"].created_name)

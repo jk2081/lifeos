@@ -82,13 +82,13 @@ def open_work(doctype: str, doc, linked: list) -> dict:
 	if item_names:
 		filters_or.append(["inbox_item", "in", list(item_names)])
 	if doctype == "Life Person":
-		filters_or += [["waiting_on_person", "=", doc.name], ["delegated_to", "=", doc.name]]
+		filters_or += [["waiting_on_person", "=", doc.name]]
 	if doctype == "Life Area":
 		filters_or.append(["area", "=", doc.name])
 	tasks = []
 	if filters_or:
 		tasks = frappe.get_list("Life Task", filters={"space": doc.space, "status": ("in", OPEN_TASKS), "is_archived": 0}, or_filters=filters_or,
-			fields=["name", "title", "status", "due_date", "priority"], order_by="due_date asc, modified desc", limit=20)
+			fields=["name", "title", "status", "due_date"], order_by="due_date asc, modified desc", limit=20)
 	events = []
 	event_names = [n for dt, n in linked if dt == "Event"]
 	if event_names:

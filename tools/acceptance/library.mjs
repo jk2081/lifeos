@@ -222,24 +222,25 @@ for (const width of WIDTHS) {
 
   await check('LIBRARY.8', `${width} px: a list remembers its view on every device, a link with a query wins, Clear clears`, async () => {
     const param = (k) => new URL(pg.url()).searchParams.get(k)
+    const pickTab = async (name) => { await pg.getByRole('tab', { name: new RegExp('^' + name) }).first().click(); await pg.waitForLoadState('networkidle'); await settle() } // issue 160: Priority is gone; the task state tab is the remembered choice
     await s.open('/life/goals/no-goal?goal=none') // Goals > All tasks is the grouped screen now (issue 21); the remembered views are checked on No goal, which is the task list with goal=none
-    await pickQuick('Priority', 'II')
-    must(param('priority') === 'II', 'the filter was not set')
+    await pickTab('Waiting')
+    must(param('status') === 'Waiting', 'the filter was not set')
     const filtered = await count()
     await pg.waitForTimeout(1600) // the view is saved a moment after it changes; leaving sooner can lose it
     await nav('Today')
     must(new URL(pg.url()).pathname === '/life/today', 'the sidebar did not go to Today')
     await s.open('/life/goals/no-goal?goal=none') // the bare path is the screen of issue 22; the old list is behind the goal filter
     must(new URL(pg.url()).pathname === '/life/goals/no-goal', 'Goals > No goal did not open')
-    await pg.waitForFunction(() => new URL(location.href).searchParams.get('priority') === 'II', null, { timeout: 5000 }).catch(() => {})
-    must(param('priority') === 'II', `coming back lost the view: ${new URL(pg.url()).search}`)
+    await pg.waitForFunction(() => new URL(location.href).searchParams.get('status') === 'Waiting', null, { timeout: 5000 }).catch(() => {})
+    must(param('status') === 'Waiting', `coming back lost the view: ${new URL(pg.url()).search}`)
     must((await count()) === filtered, 'the remembered filter is in the URL but the list is not filtered')
     must(!param('open'), 'an open record was restored')
     // the same person on another device: the state comes from the server, not from this browser
     await pg.waitForTimeout(1600)
     const other = await session('owner@lifeos.test', width)
     await other.open('/life/goals/no-goal?goal=none')
-    must(new URL(other.page.url()).searchParams.get('priority') === 'II', `a second browser does not show the saved filter: ${new URL(other.page.url()).search}`)
+    must(new URL(other.page.url()).searchParams.get('status') === 'Waiting', `a second browser does not show the saved filter: ${new URL(other.page.url()).search}`)
     await other.ctx.close()
     // a link with a query wins over what was saved, and then becomes the saved state
     // Today no longer carries an Overdue door (issue 132), so the door is read from the server and its link opened as a link
@@ -251,26 +252,25 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
     await s.open('/life/goals/tasks?' + new URLSearchParams(door.to.query))
     await pg.waitForLoadState('networkidle')
     await settle()
-    must(!param('priority'), 'the Overdue link kept the saved filter')
+    must(param('status') !== 'Waiting', 'the Overdue link kept the saved filter')
     must((await count()) === loops, `Overdue shows ${await count()}, the number said ${loops}`)
     const loopsQuery = new URL(pg.url()).search
     await nav('Today')
     await s.open('/life/goals/tasks?view=list')
     const sameQuery = (a, b) => { const k = (q) => [...new URLSearchParams(q)].map(([x, y]) => x + '=' + y).sort().join('&'); return k(a) === k(b) } // the order of parameters does not matter
-    must(param('priority') !== 'II', `a query opened the list with the old filter: ${new URL(pg.url()).search}`)
+    must(param('status') !== 'Waiting', `a query opened the list with the old filter: ${new URL(pg.url()).search}`)
     // Clear removes the filters and the cleared state is what is remembered
     await s.open('/life/goals/no-goal?goal=none')
-    await pickQuick('Priority', 'II')
-    must(param('priority') === 'II', 'the filter was not set again')
-    await pg.locator('[data-clear]:visible').first().click()
+    await pickTab('Waiting')
+    must(param('status') === 'Waiting', 'the filter was not set again')
+    await pickTab('Open') // a state tab is not a filter, so there is no Clear: going back to the first tab is what clears it
     await pg.waitForLoadState('networkidle')
     await settle()
-    must(!param('priority'), 'Clear did not remove the filter')
-    must(!(await pg.locator('[data-active-filters]:visible').allInnerTexts()).join(' ').includes('Priority'), 'the list still says the priority filter is on') // No goal keeps its goal filter
+    must(!param('status'), 'Clear did not remove the filter')
     await nav('Today')
     await pg.waitForTimeout(1600) // a full page load below reads the server's copy, so let the cleared state reach it first
     await s.open('/life/goals/no-goal?goal=none') // the bare path is the screen of issue 22; the old list is behind the goal filter
-    must(!param('priority'), 'the cleared filter came back')
+    must(!param('status'), 'the cleared filter came back')
     // another person has their own states
     await pg.waitForTimeout(1600)
     const saved = await s.api('views.get_all')
@@ -279,7 +279,7 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
     const theirs = await fam.api('views.get_all')
     must(!Object.keys(theirs).some((k) => k.includes('Private')) && !JSON.stringify(theirs).includes('loops'), 'the family user sees the owner\'s saved states')
     await fam.open('/life/goals/no-goal?goal=none')
-    must(!new URL(fam.page.url()).search.includes('view=loops') && !new URL(fam.page.url()).searchParams.get('priority'), 'the family user got the owner\'s view')
+    must(!new URL(fam.page.url()).search.includes('view=loops') && !new URL(fam.page.url()).searchParams.get('status'), 'the family user got the owner\'s view')
     const rest = await fam.page.request.get(base + '/api/resource/Life%20View%20State?limit_page_length=100&fields=["user"]')
     must(!JSON.stringify(await rest.json()).includes('owner@lifeos.test'), 'the REST list shows the owner\'s saved states')
     await fam.ctx.close()
@@ -1480,7 +1480,7 @@ for n in frappe.get_all("Life Person", filters={"full_name": ["like", "%I130L"]}
   }
 }
 
-// Issue 136: one searchable person picker for Delegated to, Waiting on (person) and Hand off's Who: people only, the company under each name, searched by company too.
+// Issue 136: one searchable person picker (now Hand off's Who only, issue 160): people only, the company under each name, searched by company too.
 for (const width of WIDTHS) {
   const u = await session('owner@lifeos.test', width)
   const pg = u.page
@@ -1507,10 +1507,16 @@ ravi = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name
 asha = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "Asha Mehta I136", "kind": "Person"}).insert(ignore_permissions=True)
 t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "I136 Send the samples", "status": "Open"}).insert(ignore_permissions=True)
 print(json.dumps({"task": t.name, "ravi": ravi.name, "asha": asha.name}))`).split('\n').pop())
-    const root = () => pg.locator('[data-task-delegated]')
-    await check('LIBRARY.51', `${width} px: Delegated to is a searchable list of people only, the company under each name; Linc leaves Linc pens' people; picking saves, × clears`, async () => {
+    // issue 160: Hand off is the one way to give a task to someone; its Who is the person picker (the Delegated to field is gone)
+    const root = () => pg.locator('[data-handoff-person]')
+    const openHandOff = async () => {
       await u.open(`/life/today?open=task:${seeded.task}`)
-      await root().waitFor({ timeout: 15000 })
+      await pg.locator('[data-task-handoff]').waitFor({ timeout: 15000 })
+      await pg.locator('[data-task-handoff]').click()
+      await root().waitFor({ timeout: 10000 })
+    }
+    await check('LIBRARY.51', `${width} px: Hand off's Who is a searchable list of people only, the company under each name; Linc leaves Linc pens' people; picking selects, × clears`, async () => {
+      await openHandOff()
       await openPicker(root())
       let names = (await optionNames()).join('\n')
       must(names.includes('Ravi Singh I136') && names.includes('Linc pens I136'), 'Ravi does not show his company: ' + names)
@@ -1521,30 +1527,29 @@ print(json.dumps({"task": t.name, "ravi": ravi.name, "asha": asha.name}))`).spli
       names = await optionNames()
       must(names.some((n) => n.includes('Ravi Singh I136')) && !names.some((n) => n.includes('Asha Mehta')), 'Linc does not leave only its people: ' + names.join(' | '))
       await (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: 'Ravi Singh I136' }).first().click()
-      await pg.waitForFunction(() => document.querySelector('[data-task-delegated]')?.innerText.includes('Ravi Singh I136'), null, { timeout: 8000 })
-      must((await bench(`print(frappe.db.get_value("Life Task", "${seeded.task}", "delegated_to"))`).trim().split('\n').pop()) === seeded.ravi, 'Delegated to was not saved')
+      await pg.waitForFunction(() => document.querySelector('[data-handoff-person]')?.innerText.includes('Ravi Singh I136'), null, { timeout: 8000 })
       await root().locator('[data-person-clear]').click()
-      await pg.waitForFunction(() => !document.querySelector('[data-task-delegated] [data-person-clear]'), null, { timeout: 8000 })
-      must((await bench(`print(frappe.db.get_value("Life Task", "${seeded.task}", "delegated_to"))`).trim().split('\n').pop()) === 'None', '× did not clear Delegated to')
+      await pg.waitForFunction(() => !document.querySelector('[data-handoff-person] [data-person-clear]'), null, { timeout: 8000 })
+      must((await bench(`print(frappe.db.get_value("Life Task", "${seeded.task}", "waiting_on_person"))`).trim().split('\n').pop()) === 'None', 'choosing a person in the dialog changed the task before Hand off was pressed')
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
       must(!errors.length, 'script errors: ' + errors.join(' | '))
     })
     await check('LIBRARY.52', `${width} px: a new name offers "Add '…' as a person"; choosing it makes the person and selects them`, async () => {
-      await u.open(`/life/today?open=task:${seeded.task}`)
-      await root().waitFor({ timeout: 15000 })
+      await openHandOff()
       await openPicker(root(), 'Zubin Karanja I136')
       const add = (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: "Add 'Zubin Karanja I136' as a person" })
       must(await add.count() === 1, 'no Add as a person: ' + (await optionNames()).join(' | '))
       await add.click()
-      await pg.waitForFunction(() => document.querySelector('[data-task-delegated]')?.innerText.includes('Zubin Karanja I136'), null, { timeout: 10000 })
+      await pg.waitForFunction(() => document.querySelector('[data-handoff-person]')?.innerText.includes('Zubin Karanja I136'), null, { timeout: 10000 })
       const made = bench(`print(frappe.db.get_value("Life Person", {"full_name": "Zubin Karanja I136", "space": "${SPACE}"}, "kind"))`).trim().split('\n').pop()
       must(made === 'Person', 'the person was not made: ' + made)
       must((await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) === false, 'the page scrolls sideways')
     })
-    await check('LIBRARY.53', `${width} px: Hand off's Who uses the same picker`, async () => {
+    await check('LIBRARY.53', `${width} px: ⋯ › Hand off… opens the same dialog and picker`, async () => {
       await u.open(`/life/today?open=task:${seeded.task}`)
-      await pg.locator('[data-task-delegated]').waitFor({ timeout: 15000 })
-      await pg.getByRole('button', { name: /hand off/i }).first().click()
+      await pg.locator('[data-pane-more]').waitFor({ timeout: 15000 })
+      await pg.locator('[data-pane-more]').click()
+      await pg.getByRole('menuitem', { name: /Hand off/ }).click()
       const who = pg.locator('[data-handoff-person]')
       await who.waitFor({ timeout: 10000 })
       await openPicker(who, 'Linc')
@@ -1554,9 +1559,8 @@ print(json.dumps({"task": t.name, "ravi": ravi.name, "asha": asha.name}))`).spli
     await check('LIBRARY.54', `${width} px: the picker is readable in the light and the dark theme, and nothing scrolls sideways`, async () => {
       for (const scheme of ['light', 'dark']) {
         await pg.emulateMedia({ colorScheme: scheme })
-        await u.open(`/life/today?open=task:${seeded.task}`)
-        await pg.locator('[data-task-delegated]').waitFor({ timeout: 15000 })
-        await openPicker(pg.locator('[data-task-delegated]'), 'Linc')
+        await openHandOff()
+        await openPicker(root(), 'Linc')
         const item = (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: 'Ravi Singh I136' }).first()
         await item.waitFor({ timeout: 8000 })
         const seen = await item.evaluate((el) => {

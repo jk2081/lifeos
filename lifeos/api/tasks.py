@@ -4,7 +4,7 @@ from datetime import date
 
 import frappe
 from frappe import _
-from frappe.query_builder import Case, Order
+from frappe.query_builder import Order
 from frappe.query_builder import functions as fn
 from frappe.utils import add_days, getdate, today
 
@@ -17,14 +17,9 @@ from lifeos.api.utils import (area_criterion, count_tabs, extra_fields, filter_c
 	order_terms, page, sort_terms)
 
 OPEN = ("Open", "Doing", "Waiting")
-FIELDS = ["name", "title", "status", "priority", "due_date", "area", "area_guessed", "area_confidence", "goal", "inbox_item", "carried_from", "waiting_on",
-	"waiting_on_person", "delegated_to", "handed_off_how", "creation", "completed_on", "source_url", "is_archived", "notes_md", "last_touched_on", "owner", "scheduled_at", "duration_min"]
+FIELDS = ["name", "title", "status", "due_date", "area", "area_guessed", "area_confidence", "goal", "inbox_item", "carried_from", "waiting_on",
+	"waiting_on_person", "handed_off_how", "handed_off_on", "creation", "completed_on", "source_url", "is_archived", "notes_md", "last_touched_on", "owner", "scheduled_at", "duration_min"]
 OPEN_LOOP_DAYS = 14
-
-
-def priority_rank(t):
-	"""Priority I first, then II, III, IV, and tasks with none last."""
-	return Case().when(t.priority == "I", 1).when(t.priority == "II", 2).when(t.priority == "III", 3).when(t.priority == "IV", 4).else_(5)
 
 
 def decorate(rows):
@@ -47,7 +42,7 @@ def query(space, where=(), order=(), start=0, page_length=50, fields=None, hide_
 	off = off_criterion(space, t.area) if hide_off else None  # areas switched off (issue 11)
 	if off is not None:
 		where.append(off)
-	order = order or [(term, Order.asc) for term in (*null_last(t.due_date), priority_rank(t), t.creation)]
+	order = order or [(term, Order.asc) for term in (*null_last(t.due_date), t.creation)]
 	cols = [*FIELDS, *extra_fields("Life Task", fields, t, FIELDS)]
 	return decorate(list_query("Life Task", cols, where, order).limit(page_length).offset(start).run(as_dict=True))
 
@@ -59,7 +54,7 @@ def due_criteria(t, now):
 
 
 DUE_KEYS = ("overdue", "today", "week", "none")
-SORTS = {"due_date": lambda t: null_last(t.due_date), "priority": lambda t: [priority_rank(t)], "title": lambda t: [t.title], "status": lambda t: [t.status],
+SORTS = {"due_date": lambda t: null_last(t.due_date), "title": lambda t: [t.title], "status": lambda t: [t.status],
 	"creation": lambda t: [t.creation], "completed_on": lambda t: [t.completed_on]}
 
 
@@ -77,7 +72,7 @@ def tab_criteria(t):
 	}
 
 
-def where_criteria(space, status="open_doing", area=None, priority=None, goal=None,
+def where_criteria(space, status="open_doing", area=None, goal=None,
 		include_archived=0, due=None, done=0, loops=0, completed_from=None, completed_to=None):
 	"""The criteria of a task list. Every count in the app that leads to a task list is made with this, so the two agree.
 	The default status, open_doing, is what the Open tab of the Tasks screen shows; "open" also holds Waiting tasks."""
@@ -90,7 +85,7 @@ def where_criteria(space, status="open_doing", area=None, priority=None, goal=No
 	elif status == "open":
 		where.append(t.status.isin(OPEN))
 	elif status == "done":
-		where.append(t.status.isin(["Done", "Dropped", "Carried"]))
+		where.append(t.status.isin(["Done", "Dropped"]))
 	elif status == "all":
 		where.append(t.status != "Someday")
 	elif status and status != "any":
@@ -102,8 +97,6 @@ def where_criteria(space, status="open_doing", area=None, priority=None, goal=No
 	off = off_criterion(space, t.area)  # tasks of an area that is off are hidden (issue 11)
 	if off is not None:
 		where.append(off)
-	if priority:
-		where.append(fn.IfNull(t.priority, "") == ("" if priority == "none" else priority))
 	if goal:
 		where.append(fn.IfNull(t.goal, "") == ("" if goal == "none" else goal))
 	if due:
@@ -136,11 +129,11 @@ def count(space, **filters):
 	return count_where(where_criteria(space, **filters))
 
 
-def list_criteria(space, status="open", area=None, priority=None, goal=None, include_archived=0,
+def list_criteria(space, status="open", area=None, goal=None, include_archived=0,
 		due=None, done=0, loops=0, completed_from=None, completed_to=None, filters=None):
 	"""The criteria of `list`, and the part that came from `filters`."""
 	extra = filter_criteria("Life Task", filters, frappe.qb.DocType("Life Task"))
-	return where_criteria(space, status, area, priority, goal, include_archived, due, done, loops, completed_from, completed_to) + extra, extra
+	return where_criteria(space, status, area, goal, include_archived, due, done, loops, completed_from, completed_to) + extra, extra
 
 
 def total(space, status="open", due=None, filters=None, area=None):
@@ -152,7 +145,7 @@ def total(space, status="open", due=None, filters=None, area=None):
 
 @frappe.whitelist(methods=["GET"])
 def list(space: str | None = None, status: str | None = "open", area: str | None = None,
-		priority: str | None = None, goal: str | None = None,
+		goal: str | None = None,
 		include_archived: bool | int = 0, start: int | str | None = 0, page_length: int | str | None = 50, due: str | None = None,
 		done: bool | int = 0, loops: bool | int = 0, completed_from: str | date | None = None, completed_to: str | date | None = None,
 		sort: str | None = None, dir: str | None = None, filters: str | builtins.list | dict | None = None, order_by: str | None = None,
@@ -160,7 +153,7 @@ def list(space: str | None = None, status: str | None = "open", area: str | None
 	"""Tasks of a space. status: open (Open, Doing and Waiting), open_doing, done, all, or one status; done=1 adds Done and Dropped to open.
 	area takes an area (its sub-areas and also-in count) or "none". due: overdue, today, week, none, or several with commas.
 	loops=1 keeps open tasks older than 14 days with no date. completed_from and completed_to bound completed_on.
-	Sorted by due date, then priority I first, unless sort (due_date, priority, title, status, creation, completed_on) and dir say otherwise.
+	Sorted by due date, then creation, unless sort (due_date, title, status, creation, completed_on) and dir say otherwise.
 	filters is a standard Frappe filter list on Life Task fields, order_by a standard order string, fields extra columns to return;
 	every field name is checked against the DocType.
 	`tabs` in the answer counts the tasks on each state tab of the Tasks screen (open = Open and Doing, loops, Waiting, Done, all)
@@ -168,13 +161,13 @@ def list(space: str | None = None, status: str | None = "open", area: str | None
 	space = permissions.resolve_space(space)
 	start, page_length = page(start, page_length)
 	t = frappe.qb.DocType("Life Task")
-	where, extra = list_criteria(space, status, area, priority, goal, include_archived, due, done,
+	where, extra = list_criteria(space, status, area, goal, include_archived, due, done,
 		loops, completed_from, completed_to, filters)
 	# the tab counts: the same filters without the status and the open-loops switch, which are what a tab stands for
-	tabs = count_tabs("Life Task", where_criteria(space, "any", area, priority, goal, include_archived, due, 0, 0, completed_from, completed_to) + extra, tab_criteria(t))
+	tabs = count_tabs("Life Task", where_criteria(space, "any", area, goal, include_archived, due, 0, 0, completed_from, completed_to) + extra, tab_criteria(t))
 	if summary:
 		return {"summary": group_summary("Life Task", where, summary, start, page_length), "today": today(), "tabs": tabs}
-	finished = status in ("done", "Done", "Carried", "Dropped")
+	finished = status in ("done", "Done", "Dropped")
 	default = [(t.completed_on, Order.desc), (t.modified, Order.desc)] if finished else []
 	terms = order_terms("Life Task", order_by, t, SORTS)
 	custom = bool(terms)
@@ -395,7 +388,7 @@ def get(task: str):
 
 @frappe.whitelist(methods=["POST"])
 def quick_add(text: str, space: str | None = None, area: str | None = None, goal: str | None = None,
-		due_date: str | date | None = None, priority: str | None = None):
+		due_date: str | date | None = None):
 	"""Create a task from one line of text. A date word such as "tomorrow" or "fri" at the start or end sets the due date."""
 	space = permissions.resolve_space(space, write=True)
 	title, when = datewords.parse(text)
@@ -404,7 +397,7 @@ def quick_add(text: str, space: str | None = None, area: str | None = None, goal
 	if goal and not area:
 		area = frappe.db.get_value("Life Goal", goal, "area")
 	doc = frappe.get_doc({"doctype": "Life Task", "space": space, "title": title[:140], "due_date": due_date or when, "area": area,
-		"goal": goal, "priority": priority, "status": "Open"}).insert()
+		"goal": goal, "status": "Open"}).insert()
 	return get(doc.name)
 
 
@@ -455,7 +448,7 @@ def update(task: str, values: str | dict):
 	doc = permissions.get_doc_checked("Life Task", task, "write")
 	values = frappe.parse_json(values) or {}
 	gone_names.refuse(values)
-	allowed = {"title", "status", "priority", "due_date", "goal", "notes_md", "waiting_on", "waiting_on_person", "delegated_to", "area", "source_url", "scheduled_at", "duration_min"}
+	allowed = {"title", "status", "due_date", "goal", "notes_md", "waiting_on", "waiting_on_person", "area", "source_url", "scheduled_at", "duration_min"}
 	for k, v in values.items():
 		if k == "also_in":
 			doc.set("also_in", [{"area": a} for a in v or []])
@@ -480,9 +473,28 @@ def confirm_area(task: str, area: str | None = None):
 
 @frappe.whitelist(methods=["POST"])
 def carry_forward(task: str):
-	"""Copy an open task, mark the old one Carried and set carried_from."""
+	"""Carry an open task to next month: its due date moves to the 1st and it stays To do."""
 	out = cycles.carry_task(task)
 	return {**out, "new_task": get(out["task"])}
+
+
+def carried_between(space: str, start, end, limit: int = 100) -> list[dict]:
+	"""The tasks whose due date was moved to a later month between `start` and `end`, read from the version log of due_date (there is no Carried status).
+	Newest move first, each task once: [{name, title, from, to, on}]."""
+	v, t = frappe.qb.DocType("Version"), frappe.qb.DocType("Life Task")
+	rows = frappe.qb.from_(v).join(t).on(t.name == v.docname).select(v.docname, v.data, v.creation, t.title).where(
+		(v.ref_doctype == "Life Task") & (t.space == space) & (v.creation >= str(start)) & (v.creation < str(add_days(end, 1))) & v.data.like("%due_date%")
+	).orderby(v.creation, order=Order.desc).run(as_dict=True)  # system: the version log of tasks of one space, read after the caller's space check
+	seen, out = set(), []
+	for r in rows:
+		for field, old, new in frappe.parse_json(r.data).get("changed") or []:
+			if field != "due_date" or not old or not new or r.docname in seen:
+				continue
+			before, after = getdate(old), getdate(new)
+			if (after.year, after.month) > (before.year, before.month):
+				seen.add(r.docname)
+				out.append({"name": r.docname, "title": r.title, "from": str(before), "to": str(after), "on": str(r.creation)[:10]})
+	return out[:limit]
 
 
 def open_loops_criteria(t):
@@ -583,6 +595,14 @@ def nudge(task: str, channel: str | None = None):
 	from lifeos.tasks import handoff
 
 	return handoff.nudge(task, channel)
+
+
+@frappe.whitelist(methods=["POST"])
+def take_back(task: str):
+	"""Take a handed-off task back: it is To do again and nobody is waited on."""
+	from lifeos.tasks import handoff
+
+	return handoff.take_back(task)
 
 
 @frappe.whitelist(methods=["POST"])

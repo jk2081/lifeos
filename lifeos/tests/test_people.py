@@ -74,7 +74,7 @@ class TestPeople(LifeTestCase):
 		new = self.make("Life Note", title="i25 new note", content_md="Ashu sent the papers")
 		self.make("Life Note", title="i25 Karaoke night", content_md="nothing about her")
 		task = self.make("Life Task", title="i25 chase papers", status="Waiting", waiting_on="the bank", waiting_on_person=asha).name
-		delegated = self.make("Life Task", title="i25 file return", delegated_to=asha).name
+		delegated = self.make("Life Task", title="i25 file return", status="Waiting", waiting_on_person=asha).name
 		page = people_api.get(asha)
 		refs = [m["ref"] for m in page["mentioned"]]
 		self.assertEqual(set(refs), {"note:" + new.name, "note:" + old.name, "task:" + task, "task:" + delegated})
@@ -82,7 +82,7 @@ class TestPeople(LifeTestCase):
 		dates = [m["date"] for m in page["mentioned"]]
 		self.assertEqual(dates, sorted(dates, reverse=True))
 		how = {m["name"]: m["how"] for m in page["mentioned"]}
-		self.assertEqual((how[task], how[delegated]), ("Waiting on them", "Delegated to them"))
+		self.assertEqual((how[task], how[delegated]), ("Waiting on them", "Waiting on them"))
 		self.assertEqual(page["mentioned_total"], 4)
 		self.assertEqual(page["aliases"], ["Ashu"])
 
@@ -102,14 +102,13 @@ class TestPeople(LifeTestCase):
 		org = self.make("Life Person", full_name="i25 Org", kind="Organisation").name
 		self.assertRaises(frappe.ValidationError, self.make, "Life Person", space="Test Shared", full_name="i25 R", organisation=org)
 
-	def test_7_a_task_can_wait_on_or_be_delegated_to_a_person(self):
+	def test_7_a_task_can_wait_on_a_person(self):
 		asha = self.make("Life Person", full_name="i25 Asha").name
 		t = self.make("Life Task", title="i25 task").name
 		out = tasks.update(t, {"status": "Waiting", "waiting_on_person": asha})
 		self.assertEqual((out["waiting_on_person"], out["waiting_on"]), (asha, "i25 Asha"))
-		self.assertEqual(tasks.update(t, {"delegated_to": asha})["delegated_to"], asha)
 		other = self.make("Life Person", space="Test Shared", full_name="i25 Elsewhere").name
-		self.assertRaises(frappe.ValidationError, tasks.update, t, {"delegated_to": other})
+		self.assertRaises(frappe.ValidationError, tasks.update, t, {"waiting_on_person": other})
 
 	def test_8_the_family_user_sees_nothing_of_the_private_space(self):
 		self.make("Life Person", full_name="i25 Secret")
@@ -138,7 +137,7 @@ class TestPeople(LifeTestCase):
 		self.assertEqual([r["label"] for r in people_api.options(space=PRIVATE, q="Zed")["rows"]], ["i136 Zed Person", "i136 Amar"])
 		bob = self.make("Life Person", full_name="i136 Bob").name
 		t = self.make("Life Task", title="i136 task").name
-		tasks.update(t, {"delegated_to": bob})
+		tasks.update(t, {"status": "Waiting", "waiting_on_person": bob})
 		self.assertEqual(people_api.options(space=PRIVATE)["rows"][0]["value"], bob)
 
 	def test_11_options_have_no_silent_cap(self):

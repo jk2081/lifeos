@@ -122,8 +122,8 @@ def cancel_event(space: str, event: str, message: str) -> dict:
 
 # ---------------------------------------------------------------- finish, reopen and merge tasks (issue 149)
 
-HANDOFF = ("waiting_on", "waiting_on_person", "check_by", "handed_off_how", "handed_off_channel", "handed_off_ask", "handed_off_message", "handed_off_thread", "handed_off_action")
-LINKS = ("goal", "area", "delegated_to", "inbox_item")
+HANDOFF = ("waiting_on", "waiting_on_person", "check_by", "handed_off_how", "handed_off_on", "handed_off_channel", "handed_off_ask", "handed_off_message", "handed_off_thread", "handed_off_action")
+LINKS = ("goal", "area", "inbox_item")
 
 
 def _task_in(space: str, task: str):

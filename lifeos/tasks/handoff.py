@@ -172,12 +172,12 @@ def hand_off_task(space: str, person: str, what: str, check_by=None, how: str = 
 	check = when_of(check_by) or getdate(default_check_by(space, who.name))
 	made = None
 	if task:
-		doc.update({"status": "Waiting", "waiting_on": who.full_name, "waiting_on_person": who.name, "delegated_to": who.name, "check_by": check,
-			"handed_off_how": "track", "handed_off_channel": channel, "handed_off_ask": (ask_words or what)[:500], "nudge_count": 0})
+		doc.update({"status": "Waiting", "waiting_on": who.full_name, "waiting_on_person": who.name, "check_by": check,
+			"handed_off_how": "track", "handed_off_on": today(), "handed_off_channel": channel, "handed_off_ask": (ask_words or what)[:500], "nudge_count": 0})
 		doc.save()
 	else:
 		doc = frappe.get_doc({"doctype": "Life Task", "space": space, "title": what[:140], "status": "Waiting", "waiting_on": who.full_name, "waiting_on_person": who.name,
-			"delegated_to": who.name, "check_by": check, "handed_off_how": "track", "handed_off_channel": channel, "handed_off_ask": (ask_words or what)[:500]}).insert()
+			"check_by": check, "handed_off_how": "track", "handed_off_on": today(), "handed_off_channel": channel, "handed_off_ask": (ask_words or what)[:500]}).insert()
 		made = doc.name
 	_assign(doc, who)
 	out = {"task": doc.name, "person": who.name, "who": who.full_name, "how": "track", "channel": channel, "check_by": str(check), "message": None, "whatsapp": None,
@@ -322,6 +322,18 @@ def decide_nudged(task: str, to: str) -> dict:
 		frappe.throw(_("Choose Wait a week, Take it back or Drop it."), title=_("Choice is not valid"))
 	doc.save()
 	return {"task": doc.name, "status": doc.status, "check_by": str(doc.check_by) if doc.check_by else None}
+
+
+def take_back(task: str) -> dict:
+	"""Take a handed-off task back: it is To do again, with nobody waited on and no draft left to send."""
+	doc, _who = _task(task)
+	if doc.status != "Waiting":
+		frappe.throw(_("Only a task someone else has can be taken back."), title=_("Task is not waiting"))
+	_drop_draft(doc)
+	doc.update({"status": "Open", "waiting_on": None, "waiting_on_person": None, "check_by": None, "handed_off_how": None, "handed_off_on": None, "handed_off_channel": None,
+		"handed_off_ask": None, "handed_off_message": None, "handed_off_thread": None, "handed_off_action": None, "nudge_count": 0, "looks_done_item": None, "looks_done_note": None})
+	doc.save()
+	return {"task": doc.name, "status": doc.status}
 
 
 def said_done(space: str, person: str, what: str | None = None) -> dict:
@@ -507,4 +519,5 @@ def detail(task: str) -> dict:
 	return {"task": doc.name, "person": who.name if who else None, "who": doc.waiting_on, "how": doc.handed_off_how or "", "channel": doc.handed_off_channel or "", "ask": doc.handed_off_ask,
 		"message": doc.handed_off_message, "check_by": str(doc.check_by) if doc.check_by else None, "nudges": cint(doc.nudge_count), "activity": replies, "whatsapp": link,
 		"needs_phone": bool(doc.handed_off_channel == "whatsapp" and who and not who.get("phone")), "looks_done": {"item": doc.looks_done_item, "note": doc.looks_done_note} if doc.looks_done_item else None,
-		"has_email": bool(who and who.email), "status": doc.status}
+		"has_email": bool(who and who.email), "status": doc.status,
+		"since": str(doc.handed_off_on or str(doc.modified)[:10])}

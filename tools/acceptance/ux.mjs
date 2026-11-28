@@ -12,7 +12,7 @@ print(json.dumps(frappe.db.sql("select name from \`tabLife Goal\` where space='$
   ux.goal = former[0][0]
   ux.oldProject = 'PRJ-0001'
   ux.goalTitle = (await owner.api('goals.get', { goal: ux.goal })).goal.title
-  ux.task = (await owner.api('tasks.quick_add', { text: `UX door task ${stamp}`, space: SPACE, goal: ux.goal, area: uxArea, priority: 'I', due_date: addDays(-2) })).name
+  ux.task = (await owner.api('tasks.quick_add', { text: `UX door task ${stamp}`, space: SPACE, goal: ux.goal, area: uxArea, due_date: addDays(-2) })).name
   await owner.api('tasks.quick_add', { text: `UX due today ${stamp}`, space: SPACE, area: uxArea, due_date: today })
   const doneTask = (await owner.api('tasks.quick_add', { text: `UX done ${stamp}`, space: SPACE, goal: ux.goal, area: uxArea })).name
   await owner.api('tasks.set_status', { task: doneTask, status: 'Done' })
@@ -42,8 +42,8 @@ export const LISTS = [
 // one filter for each ListView, set through the library's quick-filter strip: [screen, path, URL key, URL value, the control's label, the option to pick, text to type for a Link]
 // The Area filters of set 4 are the lens since set 6 (U.40 and up check it); the Archive's only other quick filter is a text field.
 export const FILTERS = [
-  ['Inbox', '/life/brain/queue?all=1', 'source_type', 'Message', 'Source Type', 'Message'], ['Tasks', '/life/goals/tasks?view=list', 'priority', 'I', 'Priority', 'I'],
-  ['Tasks table', '/life/goals/tasks?view=table&status=all', 'priority', 'I', 'Priority', 'I'], ['Goals', '/life/goals?status=all', 'type', 'Long term', 'Horizon', 'Long term'],
+  ['Inbox', '/life/brain/queue?all=1', 'source_type', 'Message', 'Source Type', 'Message'], ['Tasks', '/life/goals/tasks?view=list', 'goal', ux.goal, 'Goal', ux.goalTitle, ux.goalTitle.slice(0, 6)],
+  ['Tasks table', '/life/goals/tasks?view=table&status=all', 'goal', ux.goal, 'Goal', ux.goalTitle, ux.goalTitle.slice(0, 6)], ['Goals', '/life/goals?status=all', 'type', 'Long term', 'Horizon', 'Long term'],
   ['Captures', '/life/brain/captures?all=1', 'status', 'Done', 'Status', 'Done'],
   ['Notes', '/life/library/notes?view=list&all=1', 'goal', ux.goal, 'Goal', ux.goalTitle, ux.goalTitle.slice(0, 6)],
 ]

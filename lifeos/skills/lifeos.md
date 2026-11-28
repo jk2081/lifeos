@@ -104,7 +104,7 @@ Download files from their URLs with your own credentials. Never change or delete
 
 | Source | What to do |
 | --- | --- |
-| Journal Photo | Transcribe the handwriting into Markdown, page by page. Keep the owner's wording, order, strike-throughs (`~~text~~`) and priority marks (I to IV). Then propose one Journal Page with the transcript, plus what the page shows: ticks in the 12 Week Year (Week Tick), habit boxes (Habit Log), month goals (Month Goal), tasks and dates |
+| Journal Photo | Transcribe the handwriting into Markdown, page by page. Keep the owner's wording, order, and strike-throughs (`~~text~~`). Then propose one Journal Page with the transcript, plus what the page shows: ticks in the 12 Week Year (Week Tick), habit boxes (Habit Log), month goals (Month Goal), tasks and dates |
 | Voice Note | Transcribe the audio faithfully. Summarise in a few lines. Propose tasks and notes for what was said |
 | Upload (PDF, image, document) | Follow the instruction. With none, summarise and look for tasks, dates and facts. An identity or insurance document usually means a Vault Document proposal with its expiry date |
 | Email | Summarise who wrote, what they want and by when. Propose tasks and events |

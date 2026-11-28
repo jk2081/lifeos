@@ -311,7 +311,7 @@ def merge(space: str, keep: str, drop: str) -> str:
 	if not a.organisation and b_org and a.kind == "Person":
 		a.organisation = b_org
 	a.save(ignore_permissions=True)  # system: the owner chose to join them
-	for dt, field in (("Life Person", "organisation"), ("Life Task", "waiting_on_person"), ("Life Task", "delegated_to"), ("Life Note", "person")):
+	for dt, field in (("Life Person", "organisation"), ("Life Task", "waiting_on_person"), ("Life Note", "person")):
 		for n in frappe.get_all(dt, filters={field: drop}, pluck="name"):
 			frappe.db.set_value(dt, n, field, keep, update_modified=False)
 	for pin in frappe.get_all("Life Pin", filters={"ref_doctype": "Life Person", "ref_name": drop}, fields=["name", "user"]):

@@ -305,7 +305,8 @@ for (const width of WIDTHS) {
     await s.open(`/life/goals/tasks?view=list&status=all&f=${encodeURIComponent(JSON.stringify([['title', 'like', `%${S5('someday task')}%`]]))}`)
     await pg.locator(`[data-ref="task:${t.name}"]`).first().click()
     await settle()
-    await pg.locator('[data-pane-someday]').click()
+    await pg.locator('[data-pane-more]').click() // issue 160: Move to Someday is in the ⋯ menu
+    await pg.getByRole('menuitem', { name: 'Move to Someday' }).click()
     await pg.waitForTimeout(900)
     await s.api('someday.park', { doctype: 'Life Goal', name: p.name })
     await s.api('someday.park', { doctype: 'Life Goal', name: g.name })
@@ -2168,5 +2169,37 @@ if not g.also_in:
   } finally {
     if (one) await one.ctx.close()
     restore()
+  }
+}
+
+// issue 160: Drop is the one way to put a task away on its card (Archive is merged into it)
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const title = `Drop ${stamp} ${width}`
+  const t = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${title}", "status": "Open", "due_date": "${addDays(2)}"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+  try {
+    await check('GOALS.84', `${width} px: ⋯ › Drop removes the task from the Goals lists; it can still be found in search and shows Dropped`, async () => {
+      const filter = encodeURIComponent(JSON.stringify([['title', 'like', `%${title}%`]]))
+      await s.open(`/life/goals/tasks?view=list&f=${filter}`)
+      await pg.locator(`[data-ref="task:${t}"]`).first().waitFor({ timeout: 15000 })
+      await s.open(`/life/goals/tasks?view=list&f=${filter}&open=task:${t}`)
+      await pg.locator('[data-pane-more]').click()
+      must((await pg.getByRole('menuitem', { name: 'Archive' }).count()) === 0, 'the ⋯ menu still has Archive')
+      await pg.getByRole('menuitem', { name: 'Drop', exact: true }).click()
+      await pg.waitForFunction((x) => !document.querySelector(`[data-ref="task:${x}"]`), t, { timeout: 10000 })
+      const open = (await s.api('tasks.list', { space: SPACE, status: 'open', page_length: 100, filters: JSON.stringify([['title', 'like', `%${title}%`]]) })).tasks
+      must(!open.some((x) => x.name === t), 'the dropped task is still in the open Goals list')
+      must((await s.api('tasks.get', { task: t })).status === 'Dropped', 'the task is not Dropped')
+      const found = (await s.api('search.query', { text: title, space: SPACE })).results
+      must(found.some((r) => r.ref_name === t), 'the dropped task is not found in search')
+      await s.open(`/life/goals/tasks?view=list&status=all&open=task:${t}`)
+      await pg.locator('[data-pane-status]').waitFor({ timeout: 15000 })
+      must((await pg.locator('[data-pane-status]').innerText()).startsWith('Dropped'), 'the card does not say Dropped')
+    })
+  } finally {
+    await s.ctx.close()
+    bench(`frappe.delete_doc("Life Task", "${t}", force=1, ignore_permissions=True)`)
   }
 }

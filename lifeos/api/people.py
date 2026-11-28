@@ -59,12 +59,11 @@ def _mentions(space, person, limit=MENTION_CAP, linked=()):
 		for ev in events.orderby(e.starts_on, order=Order.desc).limit(limit).run(as_dict=True):
 			found[("Event", ev.name)] = {"doctype": "Event", "name": ev.name, "kind": "Meeting", "title": ev.subject or "Meeting", "date": str(ev.starts_on)[:10],
 				"at": str(ev.starts_on), "how": None, "ref": "event:" + ev.name}
-	for field, how in (("waiting_on_person", "Waiting on them"), ("delegated_to", "Delegated to them")):
-		for t in frappe.get_list("Life Task", filters={"space": space, field: person["name"], "is_archived": 0}, fields=["name", "title", "creation", "modified"], limit=limit):
-			key = ("Life Task", t.name)
-			row = found.setdefault(key, {"doctype": "Life Task", "name": t.name, "kind": "Task", "title": t.title, "date": str(t.creation.date()), "at": str(t.modified),
-				"how": None, "ref": "task:" + t.name})
-			row["how"] = how if not row["how"] else f"{row['how']}, {how.lower()}"
+	for t in frappe.get_list("Life Task", filters={"space": space, "waiting_on_person": person["name"], "is_archived": 0}, fields=["name", "title", "creation", "modified"], limit=limit):
+		key = ("Life Task", t.name)
+		row = found.setdefault(key, {"doctype": "Life Task", "name": t.name, "kind": "Task", "title": t.title, "date": str(t.creation.date()), "at": str(t.modified),
+			"how": None, "ref": "task:" + t.name})
+		row["how"] = row["how"] or "Waiting on them"
 	rows = sorted(found.values(), key=lambda r: (r["date"], r["at"]), reverse=True)
 	return rows[:limit], len(rows)
 
@@ -151,12 +150,11 @@ OPTIONS_CAP = 50
 
 
 def _recent_people(space: str) -> list[str]:
-	"""People used on tasks (delegated to, waiting on, handed off), most recently used first."""
+	"""People used on tasks (waiting on, handed off), most recently used first."""
 	last: dict[str, object] = {}
-	for field in ("delegated_to", "waiting_on_person"):
-		for r in frappe.get_list("Life Task", filters={"space": space, field: ("is", "set")}, fields=[field + " as person", "modified"], order_by="modified desc", limit=500):
-			if r.person not in last or r.modified > last[r.person]:
-				last[r.person] = r.modified
+	for r in frappe.get_list("Life Task", filters={"space": space, "waiting_on_person": ("is", "set")}, fields=["waiting_on_person as person", "modified"], order_by="modified desc", limit=500):
+		if r.person not in last or r.modified > last[r.person]:
+			last[r.person] = r.modified
 	return sorted(last, key=lambda n: last[n], reverse=True)
 
 

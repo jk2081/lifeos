@@ -278,7 +278,7 @@ def _area(area):
 TEXT_FIELDS = {"Life Note": ["summary", "content_md"], "Life Task": ["notes_md", "waiting_on"], "Life Inbox Item": ["instruction", "summary_md", "transcript_md", "raw_text", "extracted_text"],
 	"Life Chat Log": ["summary_md", "transcript_md"],
 	"Life Goal": ["done_when", "notes_md", "result_note"], "Life Vault Document": ["notes_md"], "Life Insight": ["body"]}
-FIELDS = {"Life Task": ["status", "due_date", "priority", "goal", "completed_on", "last_touched_on", "someday_review_on"],
+FIELDS = {"Life Task": ["status", "due_date", "goal", "completed_on", "last_touched_on", "someday_review_on"],
 	"Life Goal": ["horizon", "outcome", "on_hold", "target_date", "cycle", "serves", "is_someday", "last_activity_on"],
 	"Life Inbox Item": ["status", "received_on", "source_type", "intent"], "Life Chat Log": ["date", "assistant", "url"],
 	"Life Note": ["collection", "last_opened_on", "page_date"], "Life Vault Document": ["doc_type", "expiry_date", "number_last4"],

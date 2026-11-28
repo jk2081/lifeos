@@ -1985,7 +1985,8 @@ for (const width of WIDTHS) {
       must((await pg.locator('[data-handoff-message]').innerText()).includes('quick nudge on the tax papers'), 'the message is not shown')
       must((await pg.locator('[data-handoff-activity]').innerText()).includes('A reply came in'), 'the reply is not shown')
       must(await pg.locator('[data-handoff-edit]').count() === 1 && await pg.locator('[data-handoff-discard]').count() === 1, 'the draft has no Edit or Discard')
-      must(await pg.locator('[data-task-handoff]').count() === 1, 'the task layer has no Hand off button')
+      must(await pg.locator('[data-handoff-take-back]').count() === 1 && await pg.locator('[data-handoff-row]').count() === 1, 'the hand-off row has no Take back') // this one was nudged twice, so no Nudge
+      must(await pg.locator('[data-task-handoff]').count() === 0, 'a handed-off task still offers the Hand off button')
       await pg.locator('[data-pane-back]').first().click()
       await pg.waitForFunction(() => new URL(location.href).searchParams.get('open') === 'list:waiting', null, { timeout: 10000 })
       await pg.locator('[data-list="waiting"] [data-waiting-row]').first().waitFor({ timeout: 10000 })
@@ -2093,6 +2094,69 @@ t.save(ignore_permissions=True)`)
         must(scheme === 'light' ? on.ink === Math.min(...inks) : on.ink === Math.max(...inks), `${scheme}: the chosen option's text is not the ${scheme === 'light' ? 'darkest' : 'lightest'}`)
       }
       await pg.emulateMedia({ colorScheme: 'light' })
+    })
+
+    // issue 160: the simpler task card
+    const person = `Kunal I160 ${width}`
+    bench(`if not frappe.db.exists("Life Person", {"space": "${SPACE}", "full_name": "${person}"}):
+    frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${person}", "kind": "Person"}).insert(ignore_permissions=True)`)
+    const statusOf = (t) => owner.api('tasks.get', { task: t }).then((r) => r.status)
+    const makeTask = (name, extra = '') => {
+      const t = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${name}", "status": "Open"${extra}}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+      made.push(t)
+      return t
+    }
+    await check('TODAY.92', `${width} px: the task card has a tick, an editable heading and a status line, and no Title box, Status list, Priority or Delegated to; the tick marks Done and Undo brings it back; ⋯ › Hand off… makes it Waiting on a person and Take back makes it To do`, async () => {
+      const title = `Card ${stamp} ${width}`
+      const t = makeTask(title, `, "due_date": "${addDays(-1)}"`)
+      await s.open(`/life/today?open=task:${t}`)
+      await pg.locator('[data-pane-title]', { hasText: title }).waitFor({ timeout: 15000 })
+      const pane = pg.locator('[data-pane]')
+      const text = await pane.innerText()
+      must(!/Priority|Delegated to|Waiting on \(person\)/.test(text), 'the card still has a gone field: ' + text.slice(0, 300))
+      must((await pane.getByLabel('Status').count()) === 0 && (await pane.getByLabel('Title').count()) === 0, 'the card has a Status list or a Title box')
+      must((await pg.locator('[data-pane-status]').innerText()).startsWith('To do · due'), 'the status line is: ' + await pg.locator('[data-pane-status]').innerText())
+      must((await pane.locator('[data-pane-path]').innerText()).length > 0 && (await pg.locator('[data-task-area]').count()) === 1, 'Filed under is missing')
+      await pg.locator('[data-pane-tick]').click()
+      await pg.waitForFunction(() => /^Done/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Done', 'the tick did not mark it Done')
+      await pg.getByRole('button', { name: 'Undo' }).first().click()
+      await pg.waitForFunction(() => /^To do/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Open', 'Undo did not bring it back')
+      // Hand off from the ⋯ menu
+      await pg.locator('[data-pane-more]').click()
+      await pg.getByRole('menuitem', { name: /Hand off/ }).click()
+      const who = pg.locator('[data-handoff-person]')
+      await who.waitFor({ timeout: 10000 })
+      await who.locator(phone ? '[data-person-open]' : 'button').first().click()
+      const search = phone ? pg.locator('[data-person-search] input, input[data-person-search]').first() : pg.locator('[data-slot="content"] input[data-slot="input"]').last()
+      await search.fill(person)
+      await pg.waitForTimeout(800)
+      await (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: person }).first().click()
+      await pg.getByRole('button', { name: 'Wait on them' }).click()
+      await pg.locator('[data-handoff-row]').waitFor({ timeout: 10000 })
+      must((await pg.locator('[data-handoff-row]').innerText()).includes(`Waiting on ${person}`), 'the card does not say who has it: ' + await pg.locator('[data-handoff-row]').innerText())
+      must((await pg.locator('[data-pane-status]').innerText()).startsWith('Waiting'), 'the status line does not say Waiting')
+      must((await pg.locator('[data-task-handoff]').count()) === 0, 'a handed-off task still offers Hand off…')
+      await pg.locator('[data-handoff-take-back]').click()
+      await pg.waitForFunction(() => /^To do/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Open' && (await pg.locator('[data-handoff-row]').count()) === 0 && (await pg.locator('[data-task-handoff]').count()) === 1, 'Take back did not make it To do with a Hand off… button')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+    await check('TODAY.93', `${width} px: the heading is edited in place: Enter saves, and the list row shows the new title`, async () => {
+      const title = `Heading ${stamp} ${width}`
+      const t = makeTask(title, `, "due_date": "${addDays(0)}"`)
+      await s.open(`/life/goals/tasks?view=list&status=all&open=task:${t}&f=${encodeURIComponent(JSON.stringify([['title', 'like', `%${stamp} ${width}%`]]))}`)
+      await pg.locator('[data-pane-title]', { hasText: title }).waitFor({ timeout: 15000 })
+      await pg.locator('[data-pane-title]').click()
+      const box = pg.locator('[data-pane-title-input]')
+      await box.waitFor({ timeout: 5000 })
+      await box.fill(`${title} renamed`)
+      await pg.keyboard.press('Enter')
+      await pg.locator('[data-pane-title]', { hasText: `${title} renamed` }).waitFor({ timeout: 10000 })
+      must((await owner.api('tasks.get', { task: t })).title === `${title} renamed`, 'the title was not saved')
+      await pg.waitForFunction((x) => [...document.querySelectorAll('[data-row]')].some((r) => r.innerText.includes(x) && r.querySelector('[data-ref]')), `${title} renamed`, { timeout: 10000 })
     })
   } finally {
     await s.ctx.close()

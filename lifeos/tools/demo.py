@@ -141,11 +141,11 @@ def _load(space="Private"):
 		return doc
 
 	task("Download Merrill statements for Ruchi ITR", "Money & Legal", due_date=add_days(now, -2))
-	task("Send quote request to data vendors", "Business That Works", due_date=now, priority="I", goal=funnel)
-	task("Six questions to Mithun on the blend sheets", "Business That Works", due_date=now, priority="I", goal=dalmia)
+	task("Send quote request to data vendors", "Business That Works", due_date=now, goal=funnel)
+	task("Six questions to Mithun on the blend sheets", "Business That Works", due_date=now, goal=dalmia)
 	task("Run 5 km, easy pace", "Personal", due_date=now, goal=goals.get("Run a 10 km race"))
-	task("Make detailed plan for poor sections", "Tea & Coffee", due_date=add_days(now, 5), priority="I", goal=ghl)
-	task("Visit leased gardens", "Tea & Coffee", age=20, priority="I", goal=ghl)
+	task("Make detailed plan for poor sections", "Tea & Coffee", due_date=add_days(now, 5), goal=ghl)
+	task("Visit leased gardens", "Tea & Coffee", age=20, goal=ghl)
 	task("Decide the main deity for the sanctum", "Tea & Coffee", age=7, goal=mandir)
 	task("Start RMT newsletter", "Tea & Coffee", age=30)
 	task("Shortlist three contractors", "Tea & Coffee", due_date=add_days(now, 9), goal=mandir)
