@@ -1,6 +1,6 @@
 // Goals: By area, All tasks, No goal, Cycles, the goal page and its edit form, focuses, horizons and Someday.
 // Checks are numbered GOALS.<n> in the order they appear here; `node tools/acceptance.mjs --only=GOALS` runs this file's checks.
-import { SPACE, WIDTHS, addDays, areaId, areas, base, bench, check, iso, must, owner, path, results, root, runAgent, session, stamp, today } from './context.mjs'
+import { SPACE, WIDTHS, addDays, areaId, areas, base, bench, check, iso, must, placeTabsLine, owner, path, results, root, runAgent, session, stamp, today } from './context.mjs'
 import { ROW, STATE_TABS, num, ux, uxArea, uxKit } from './ux.mjs'
 
 await check('GOALS.1', 'Tick a habit at phone width and see the month count change', async () => {
@@ -2155,6 +2155,15 @@ if not g.also_in:
         must((await pg.locator('[data-goal-also]').count()) >= 1, 'the also-in marker is missing')
       }
       must(!errors.length, 'script errors: ' + errors.join(' | '))
+    })
+
+    await check('GOALS.83', `${width} px, light and dark: Goals' place tabs show one line`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await pg.emulateMedia({ colorScheme: scheme })
+        await byArea()
+        await placeTabsLine(pg)
+      }
+      await pg.emulateMedia({ colorScheme: 'light' })
     })
   } finally {
     if (one) await one.ctx.close()

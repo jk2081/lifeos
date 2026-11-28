@@ -151,6 +151,8 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.78` Overview and Goals each have the four cards and two panels of their view and no calendar or ruler; Calendar has the ruler directly above the calendar and no cards
 - `TODAY.79` Day Calendar lists an all-day event, a timed event, a task planned at 09:30 and a task due today in that order with the now line in place, each once
 - `TODAY.80` Week Overview's Waiting panel lists the waiting items and a row opens in the Drawer
+- `TODAY.90` under the place tabs of Day, Week, Month and Year there is exactly one full-width line, at 1440 and 390 px in light and dark
+- `TODAY.91` the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1 and has the strongest text, in both themes
 - `TODAY.81` in a task's pane the goal picker is searchable: typing part of a goal's title filters it
 - `TODAY.82` Chat: "mark it done" on a task open in the Drawer: the Done list shows the line with Undo and the task leaves the open list
 - `TODAY.83` Chat: "tell Subhangee it's done, email ok" shows a draft card with Send, Edit and Drop and sends nothing; Send sends it once and the Done list shows "Emailed …" with no Undo
@@ -330,6 +332,7 @@ Unit tests: `test_goals.py`; `test_tasks.py` (All tasks, No goal, task filters a
 - `GOALS.79` in New goal, typing part of an area's name filters the area picker to it
 - `GOALS.80` with no 12 Week Year Goals opens on All open (This cycle is not offered, `?show=cycle` falls back), both goals show under their focuses, Career's chip says 1, and a focus with no goal is one line with + Annual goal
 - `GOALS.81` adding Career to a goal's also in from its layer lists it under Career marked also in (counted once), and opening it there opens the same goal
+- `GOALS.83` Goals' place tabs show one line, at 390 and 1440 px in light and dark
 - `GOALS.82` Goals with an also-in goal and a focus with no goal fits at 390 and 1440 px in light and dark
 
 ### Library (`tools/acceptance/library.mjs`, 52 checks)
@@ -387,6 +390,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.47` on an empty space Pages says what will appear and offers + Capture
 - `LIBRARY.55` on an empty space every Library list (Everything, Pages, People, Files) shows `[data-empty]` with one line and at most one action
 - `LIBRARY.56` Everything and People use the shared filter bar; a chosen filter is in the address and survives a reload
+- `LIBRARY.58` Library's place tabs show one line, at 390 and 1440 px in light and dark
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` Hand off's Who uses the same person picker

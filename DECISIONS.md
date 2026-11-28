@@ -1783,3 +1783,8 @@ DocTypes: 51 -> 44 (seven deleted: the journal page, check-in, check-in score, m
 - **The speed baseline** is `tools/speed-baseline.json`: the calls counted when a screen opens (all `lifeos.api` calls until the page is quiet), measured on the Docker bench: Today overview, goals and calendar 9, Goals 12, a task pane 15; and 1,000 ms for a GET. The check fails above them; lower a number when a screen gets cheaper, never raise one.
 - **Checks:** TODAY.88 and .89, LIBRARY.57, TOOLING.13 and .14; unit `test_permissions.TestRestReadsKeepToTheSpace`. `test_tasks` "Fine as is" now saves through `frappe.client.set_value`.
 
+
+## Issue 159 (Today header: one line, a clear chosen mode)
+- **The row draws the line, `TabBar` keeps its own transparent.** `PageHead`'s place-tab row keeps its full-width `border-b`; the tab list inside gets `list-class="!border-transparent"`, not no border, because frappe-ui's active-tab indicator is moved down 1 px onto the list's border and the bar's `overflow-x` would clip it if the border were gone. `TabBar` itself is unchanged, so record tabs elsewhere are untouched (none of them sit in a second bordered row). The row is `items-end` so the tabs sit on the line when the mode switch is taller.
+- **No frappe-ui segmented control fits** (`TabButtons` is the small List/Board switch with other semantics), so `ModeSwitch` stays in `components/today/` and is not a shared part; the chosen option adds `dark:!bg-surface-gray-5` to `!bg-surface-white`.
+- **Checks:** TODAY.90 and .91, GOALS.83, LIBRARY.58 (`placeTabsLine` in `tools/acceptance/context.mjs`).

@@ -1,6 +1,6 @@
 // Today: Day, Week, Month and Year, the lists' counts, rhythm banners, Reset and the first-run guide.
 // Checks are numbered TODAY.<n> in the order they appear here; `node tools/acceptance.mjs --only=TODAY` runs this file's checks.
-import { DAY_NAMES, PDF, SPACE, WIDTHS, addDays, areaId, areas, base, bench, browser, chatOff, chatOn, check, must, nextWeekday, owner, path, pathOf, plusDays, session, stamp, today } from './context.mjs'
+import { DAY_NAMES, PDF, SPACE, WIDTHS, addDays, areaId, areas, base, bench, browser, chatOff, chatOn, check, must, placeTabsLine, nextWeekday, owner, path, pathOf, plusDays, session, stamp, today } from './context.mjs'
 import { ROW, num, ux, uxArea, uxKit } from './ux.mjs'
 const DAY_SHORT = (d) => DAY_NAMES[new Date(d + 'T12:00:00Z').getUTCDay()].slice(0, 3)
 
@@ -2059,6 +2059,40 @@ t = frappe.get_doc("Life Task", "${task}")
 t.save(ignore_permissions=True)`)
       await pg.locator('[data-pane-title]', { hasText: 'changed' }).waitFor({ timeout: 3000 })
       must((await titleOf()).includes('changed'), 'the pane kept the old title')
+    })
+
+    await check('TODAY.90', `${width} px, light and dark: under the place tabs there is exactly one horizontal line, across the row`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await pg.emulateMedia({ colorScheme: scheme })
+        for (const p of ['/life/today', '/life/today/week', '/life/today/month', '/life/today/year']) {
+          await s.open(p)
+          await placeTabsLine(pg)
+        }
+      }
+      await pg.emulateMedia({ colorScheme: 'light' })
+    })
+
+    await check('TODAY.91', `${width} px, light and dark: the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1, and its text is the darkest (light) or lightest (dark)`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await pg.emulateMedia({ colorScheme: scheme })
+        await s.open('/life/today?mode=calendar')
+        await pg.locator('[data-mode-switch]').waitFor({ timeout: 15000 })
+        await pg.waitForTimeout(300)
+        const r = await pg.evaluate(() => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 1
+          const cx = cv.getContext('2d', { willReadFrequently: true })
+          const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+          const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+          const opts = [...document.querySelectorAll('[data-mode-option]')].map((e) => ({ on: e.getAttribute('aria-checked') === 'true', bg: lum(rgb(getComputedStyle(e).backgroundColor)), ink: lum(rgb(getComputedStyle(e).color)) }))
+          return opts
+        })
+        const on = r.find((o) => o.on), off = r.find((o) => !o.on)
+        const ratio = (Math.max(on.bg, off.bg) + 0.05) / (Math.min(on.bg, off.bg) + 0.05)
+        must(on && off && ratio >= 1.5, `${scheme}: the chosen option's background is ${ratio.toFixed(2)} to 1 against an unchosen one`)
+        const inks = r.map((o) => o.ink)
+        must(scheme === 'light' ? on.ink === Math.min(...inks) : on.ink === Math.max(...inks), `${scheme}: the chosen option's text is not the ${scheme === 'light' ? 'darkest' : 'lightest'}`)
+      }
+      await pg.emulateMedia({ colorScheme: 'light' })
     })
   } finally {
     await s.ctx.close()

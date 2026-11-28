@@ -1,6 +1,6 @@
 // Library: Everything, Notes, Documents, People, Chats, files, search, the graph and the list screens' panes and filters.
 // Checks are numbered LIBRARY.<n> in the order they appear here; `node tools/acceptance.mjs --only=LIBRARY` runs this file's checks.
-import { SPACE, WIDTHS, addDays, agentFetch, areaId, base, bench, browser, check, must, owner, path, runAgent, session, stamp, today } from './context.mjs'
+import { SPACE, WIDTHS, addDays, agentFetch, areaId, base, bench, browser, check, must, placeTabsLine, owner, path, runAgent, session, stamp, today } from './context.mjs'
 import { FILTERS, LISTS, ROW, num, ux, uxArea, uxKit } from './ux.mjs'
 
 await check('LIBRARY.1', 'Security: rendered Markdown is sanitised', async () => {
@@ -1616,9 +1616,26 @@ for n in frappe.get_all("Life Person", filters={"full_name": ["like", "%I136"]},
       const after = await idbKeys()
       must(!after.length, 'IndexedDB still holds records: ' + after.join(', ').slice(0, 300))
     })
+
   } finally {
     if (doc) await owner.api('trash.delete', { doctype: 'Life Vault Document', name: doc }).catch(() => {})
     if (task) await owner.api('trash.delete', { doctype: 'Life Task', name: task }).catch(() => {})
+    await s.ctx.close()
+  }
+}
+
+// The place tabs under Library's header draw one line, whatever the width or the theme.
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  try {
+    await check('LIBRARY.58', `${width} px, light and dark: Library's place tabs show one line`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await s.page.emulateMedia({ colorScheme: scheme })
+        await s.open('/life/library/timeline')
+        await placeTabsLine(s.page)
+      }
+    })
+  } finally {
     await s.ctx.close()
   }
 }
