@@ -126,7 +126,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.48` a fake key is saved encrypted and shows "The Brain is on", and the first thing then gets the model's area
 - `TODAY.49` with a key already set the AI key step shows "The Brain is on" and Next goes straight on
 - `TODAY.50` an event in Week opens without "Open full page", the path reads "Week / Event", and a note shows at once (and can become a task, and be deleted)
-- `TODAY.51` a Google event offers Hide in Life OS (not red, no Remove); hiding it takes it off the week and Show hidden events brings it back
+- `TODAY.51` a Google event offers Hide here (not red, no Remove); hiding it takes it off the week and Show hidden events brings it back
 - `TODAY.52` a Google all-day event reads "weekday, day month · all day"; a two-day one is one bar across its days
 - `TODAY.53` with the drawer open all seven day headers of Week are visible (1440 px)
 - `TODAY.54` the Week toolbar has no Reset and nothing cut off, the heading is the dates, and the chat's + offers Important date
@@ -154,6 +154,9 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.90` under the place tabs of Day, Week, Month and Year there is exactly one full-width line, at 1440 and 390 px in light and dark
 - `TODAY.92` the task card has a tick, an editable heading and a status line and none of the Title box, Status list, Priority or Delegated to; the tick marks Done and Undo brings it back; ⋯ › Hand off… makes it Waiting on a person and Take back makes it To do (390 and 1440 px)
 - `TODAY.93` the heading is edited in place: Enter saves and the list row shows the new title
+- `TODAY.94` an all-day event's Key date is a pressed, non-solid toggle saying "Shown on Month and Year · set automatically"; pressing it says "Only on Day and Week" and the event leaves Month
+- `TODAY.95` a Google event's Hide here says "Stays in Google Calendar"; hidden, it reads Show here and "Hidden in Life OS", and the event leaves Day and Week
+- `TODAY.96` Google is named only in the source line, under Hide here and in the Notes line; the empty Notes line is "No notes yet. Notes stay in Life OS; Google never sees them."
 - `TODAY.91` the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1 and has the strongest text, in both themes
 - `TODAY.81` in a task's pane the goal picker is searchable: typing part of a goal's title filters it
 - `TODAY.82` Chat: "mark it done" on a task open in the Drawer: the Done list shows the line with Undo and the task leaves the open list

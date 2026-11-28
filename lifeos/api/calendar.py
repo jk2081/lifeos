@@ -251,6 +251,7 @@ def entry(kind: str, name: str):
 			"starts_on": str(starts)[:16], "ends_on": str(ends)[:16], "occurrence": str(starts.date()) if doc.repeat_this_event else None,
 			"description": frappe.utils.strip_html(doc.description or ""), "repeats": bool(doc.repeat_this_event),
 			"from_google": google, "hidden": bool(doc.get("life_hidden")), "key_date": bool(doc.get("life_key_date")),
+			"key_date_set_by": doc.get("life_key_date_set_by") or "",
 			"notes": notes.listing(doc.name, str(starts.date()) if doc.repeat_this_event else None)}
 	if kind == "date":
 		doc = permissions.get_doc_checked("Event", name, "read")

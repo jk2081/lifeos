@@ -1801,3 +1801,7 @@ DocTypes: 51 -> 44 (seven deleted: the journal page, check-in, check-in score, m
 - **Archive on a task is Drop.** The card has no Archive button; an archived task still opens read-only with Restore. The Archive and Trash screens are unchanged.
 - **Priority** is gone from the DocType, the card, `tasks.list`/`quick_add`/`update`, the Brain's Task proposal (an unknown field is refused as for any other), the plate, the calendar rows, the load test and the demo data. The Journal Photo line no longer keeps priority marks.
 - **Checks changed:** `LIBRARY.8` remembers the Waiting tab (was the Priority filter); `LIBRARY.6` filters Tasks by Goal; `LIBRARY.51` to `.54` use Hand off's Who (the Delegated to field is gone); `GOALS.9` parks from ⋯ › Move to Someday; `TODAY.74` expects Nudge and Take back on a handed-off task; `ux.mjs` no longer sends a priority. New: `TODAY.92`, `TODAY.93`, `GOALS.84`; unit `test_tasks.TestSimpleTaskCardPatch`, `test_skills.TestTaskProposalHasNoPriority`. `frontend/tests/filterUrl.test.js` uses the person filter in place of priority (that file already failed to import `EXPIRY_PRESETS` before this issue).
+
+## Issue 161 (event card)
+- **"Google" appears three times, not two, on a Google event.** The issue's own wording has the source line ("From Google Calendar"), the line under Hide here ("Stays in Google Calendar") and the Notes line ("Google never sees them"). TODAY.96 allows three.
+- **Key date is a ghost Button with `aria-pressed`** (filled star when on), not `Switch`, so the star keeps its meaning.
