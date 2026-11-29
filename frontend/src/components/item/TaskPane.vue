@@ -69,7 +69,7 @@ const emit = defineEmits(['close', 'changed', 'meta', 'missing'])
 const task = ref(null)
 const handOpen = ref(false)
 const links = ref([])
-// the pane's tabs: Details (all fields and filing), Notes, Links
+// the pane's tabs: Details (all fields and filing), Notes, Related
 const on = (t) => !props.tab || props.tab === t
 const isAgent = false
 // every goal in progress, grouped by type; a goal no longer in progress stays shown while the task points to it
@@ -114,7 +114,7 @@ function tell() {
     tick: { done: t.status === 'Done', writable: writable.value, toggle: tick },
     star: { on: !!t.starred, writable: writable.value && !isAgent, toggle: star },
     menu: menu(),
-    tabs: [{ value: 'details', label: 'Details' }, { value: 'notes', label: 'Notes' }, { value: 'links', label: 'Links', count: links.value.length, noun: 'linked records' }] })
+    tabs: [{ value: 'details', label: 'Details' }, { value: 'notes', label: 'Notes' }, { value: 'links', label: 'Related', count: links.value.length, noun: 'related records' }] })
 }
 
 // The record comes from the data layer: from its cache at once, then the current version, and again when it is saved elsewhere.

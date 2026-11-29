@@ -88,7 +88,7 @@
       <div v-if="tab.shown('tasks')" v-show="tab.current.value === 'tasks'" class="contents" data-tab-panel="tasks"><Tasks :embed="embed('tasks')" /></div>
       <div v-if="tab.shown('notes')" v-show="tab.current.value === 'notes'" class="contents" data-tab-panel="notes"><NotesList :embed="embed('notes')" collection="all" /></div>
       <div v-if="tab.shown('captures')" v-show="tab.current.value === 'captures'" class="contents" data-tab-panel="captures"><Sources :embed="embed('captures')" /></div>
-      <div v-if="tab.shown('links')" v-show="tab.current.value === 'links'" class="page-body" data-tab-panel="links"><Backlinks tab doctype="Life Goal" :name="g.name" :reload="stamp" /></div>
+      <div v-if="tab.shown('links')" v-show="tab.current.value === 'links'" class="page-body" data-tab-panel="links"><Backlinks tab doctype="Life Goal" :name="g.name" :reload="stamp" :hide="['Task', 'Note', 'Inbox item']" /></div>
     </div>
     <Dialog v-model:open="confirmOpen" :title="confirmStatus === 'Done' ? 'Complete this goal?' : 'Drop this goal?'" size="md"
       :actions="[{ label: 'Cancel', onClick: ({ close }) => close() },
@@ -165,8 +165,8 @@ const servesOptions = computed(() => [{ label: 'None', value: '' },
   ...parentOptions(g.value),
   ...(g.value.serves && !(lookups.goals || []).some((x) => x.name === g.value.serves) ? [{ label: g.value.serves_title || g.value.serves, value: g.value.serves }] : [])])
 // The tabs. Each list tab is the main screen's list with this goal fixed, its view remembered per tab across goals.
-const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['captures', 'Captures'], ['links', 'Links']]
-const NOUNS = { tasks: 'open tasks', notes: 'notes', captures: 'captures', links: 'linked records' }
+const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['captures', 'Captures'], ['links', 'Related']]
+const NOUNS = { tasks: 'open tasks', notes: 'notes', captures: 'captures', links: 'related records' }
 const tabs = computed(() => TABS.map(([value, label]) => ({ value, label, count: value === 'overview' ? undefined : d.value?.tabs?.[value], noun: NOUNS[value] })))
 const tab = useUrlTab('tab', tabs)
 function setTab(v) {

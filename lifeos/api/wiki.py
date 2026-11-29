@@ -55,6 +55,12 @@ def _norm_title(t):
 
 
 def version_of(doc):
+	if doc.get("merged_into"):  # the page lives on its subject (issue 172): the version is when the subject's page was last written
+		from lifeos.library import subject_pages
+
+		alias = subject_pages.alias_of(doc)
+		if alias:
+			return str(subject_pages.stored(*alias)["on"] or doc.modified)
 	return str(doc.modified)
 
 
@@ -140,6 +146,13 @@ def _page_out(doc, with_text=True):
 		"modified": str(doc.modified)[:19]}
 	if with_text:
 		out["content_md"] = doc.content_md or ""
+	from lifeos.library import subject_pages
+
+	alias = subject_pages.alias_of(doc)
+	if alias:  # joined to its subject (issue 172): the text is the subject's page, the one store
+		out["subject"] = {"doctype": alias[0], "name": alias[1]}
+		if with_text:
+			out["content_md"] = subject_pages.stored(*alias)["md"]
 	return out
 
 
@@ -307,6 +320,10 @@ def create_page(space: str | None = None, title: str | None = None, content_md: 
 		frappe.flags.lifeos_wiki_api = False
 	log_change(doc, "Created", "", doc.content_md, change_note, src)
 	_about(doc, about)
+	from lifeos.library import subject_pages
+
+	subject_pages.join_new(doc)  # a page about a person, organisation, area or goal lives on it from the start
+	doc.reload()
 	return _page_out(doc, with_text=False)
 
 
@@ -326,11 +343,22 @@ def update_page(name: str, content_md: str | None = None, base_version: str | No
 	if base_version != version_of(doc):
 		return {"conflict": True, "current": _page_out(doc)}
 	_check_text(content_md)
-	before = doc.content_md or ""
 	src = _source_arg(source, doc.space)
 	add = _sources(sources_add, doc.space)
 	if src and src not in add:
 		add.append(src)
+	from lifeos.library import subject_pages
+
+	alias = subject_pages.alias_of(doc)
+	if alias:  # the page lives on its subject: write there (issue 172)
+		before = subject_pages.stored(*alias)["md"]
+		if content_md is not None and content_md != before:
+			subject_pages.write(*alias, content_md, add)
+			log_change(doc, "Edited", before, content_md, change_note, src)
+		elif add:
+			subject_pages.write(*alias, before, add)
+		return {"name": doc.name, "version": version_of(doc), "conflict": False}
+	before = doc.content_md or ""
 	have = {(r.source_doctype, r.source_name) for r in doc.sources}
 	for d, n in add:
 		if (d, n) not in have:
@@ -470,15 +498,23 @@ def undo(change: str, force: bool | int | None = 0):
 		frappe.throw(_("This page is in My notes. Agents cannot change it."), frappe.PermissionError, title=_("Page is in My notes"))
 	if ch.change_type not in ("Created", "Edited", "Reverted"):
 		frappe.throw(_("A move between My notes and the wiki is undone by moving the page back."), title=_("Move cannot be undone"))
-	if (doc.content_md or "") != (ch.after_md or "") and not int(force or 0):
-		return {"conflict": True, "current_md": doc.content_md or "", "after_md": ch.after_md or ""}
-	before = doc.content_md or ""
-	doc.content_md = ch.before_md or ""
-	frappe.flags.lifeos_wiki_api = True
-	try:
-		doc.save()
-	finally:
-		frappe.flags.lifeos_wiki_api = False
+	from lifeos.library import subject_pages
+
+	alias = subject_pages.alias_of(doc)  # a page joined to its subject (issue 172): the text is the subject's
+	current = subject_pages.stored(*alias)["md"] if alias else (doc.content_md or "")
+	if current != (ch.after_md or "") and not int(force or 0):
+		return {"conflict": True, "current_md": current, "after_md": ch.after_md or ""}
+	before = current
+	if alias:
+		subject_pages.write(*alias, ch.before_md or "")
+		doc.content_md = ch.before_md or ""
+	else:
+		doc.content_md = ch.before_md or ""
+		frappe.flags.lifeos_wiki_api = True
+		try:
+			doc.save()
+		finally:
+			frappe.flags.lifeos_wiki_api = False
 	frappe.db.set_value("Life Wiki Change", ch.name, "reverted", 1, update_modified=False)
 	new = log_change(doc, "Reverted", before, doc.content_md, change_note=_("Undid the change of {0}.").format(str(ch.changed_on)[:16]), reverts=ch.name)
 	return {"name": doc.name, "change": new.name, "version": version_of(doc), "conflict": False}

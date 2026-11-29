@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-focus-pane>
     <template v-if="d">
+      <BrainPage doctype="Life Area" :name="name" data-pane-focus-brain />
       <Card data-pane-focus-standard>
         <div class="mb-1 text-sm text-ink-gray-6">Standard: what good looks like, kept up over time</div>
         <p v-if="d.standard" class="text-base text-ink-gray-9">{{ d.standard }}</p>
@@ -41,6 +42,7 @@
 // A focus in the Drawer (issue 128): its standard, principles, goals and review cadence. Editing stays on the full page.
 import { computed, onMounted, ref } from 'vue'
 import { Skeleton } from 'frappe-ui'
+import BrainPage from '@/components/BrainPage.vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import SectionHead from '@/components/ui/SectionHead.vue'

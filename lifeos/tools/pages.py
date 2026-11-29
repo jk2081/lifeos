@@ -59,12 +59,16 @@ def _update(space: str, page: str, body: str | None = None, add_links: list | No
 	doc = permissions.get_doc_checked("Life Note", page, "write")
 	if doc.space != space:
 		frappe.throw(_("That page is in another space."), title=_("Page is in another space"))
-	text = doc.content_md if body is None else body
+	from lifeos.library import subject_pages
+
+	alias = subject_pages.alias_of(doc)  # a page joined to its subject (issue 172) is read from the subject: the one store
+	here = subject_pages.stored(*alias)["md"] if alias else (doc.content_md or "")
+	text = here if body is None else body
 	have = text or ""
 	new = [t.strip() for t in add_links or [] if str(t).strip() and f"[[{str(t).strip()}]]" not in have]
 	if new:
 		text = have.rstrip() + ("\n\n## Links\n" if "## Links" not in have else "\n") + "\n".join(f"- [[{t}]]" for t in new) + "\n"
-	if text == (doc.content_md or ""):
+	if text == here:
 		return _("Page {0} already says that").format(doc.title), {"page": doc.name, "title": doc.title}, None
 	got = wiki.update_page(doc.name, content_md=text, base_version=wiki.version_of(doc))
 	change = frappe.db.get_value("Life Wiki Change", {"note": doc.name}, "name", order_by="creation desc")

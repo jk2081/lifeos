@@ -2459,3 +2459,47 @@ print(t.name)`).split('\n').pop()
 for n in ${JSON.stringify(made.tasks)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
   }
 }
+
+// ---- Related instead of Links (issue 172) ----
+{
+  const stamp172 = `${stamp}`
+  const sessions = {}
+  const made = JSON.parse(bench(`import json
+sp = "${SPACE}"
+area = frappe.get_all("Life Area", filters={"space": sp, "is_focus": 0}, pluck="name", limit=1)[0]
+goal = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "I172 goal ${stamp172}", "area": area, "horizon": "Long term", "done_when": "Done"}).insert(ignore_permissions=True).name
+task = frappe.get_doc({"doctype": "Life Task", "space": sp, "title": "I172 task ${stamp172}", "status": "Open", "goal": goal}).insert(ignore_permissions=True).name
+note = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "I172 note ${stamp172}", "content_md": "x"}).insert(ignore_permissions=True).name
+chat = frappe.get_doc({"doctype": "Life Chat Log", "space": sp, "title": "I172 chat ${stamp172}", "date": frappe.utils.today()}).insert(ignore_permissions=True).name
+for dt, n in (("Life Note", note), ("Life Chat Log", chat)):
+    frappe.get_doc({"doctype": "Life Link", "space": sp, "from_doctype": dt, "from_name": n, "to_doctype": "Life Task", "to_name": task, "origin": "Text", "link_text": "I172 task ${stamp172}"}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": sp, "from_doctype": "Life Note", "from_name": note, "to_doctype": "Life Goal", "to_name": goal, "origin": "Text", "link_text": "I172 goal ${stamp172}"}).insert(ignore_permissions=True)
+print(json.dumps({"goal": goal, "task": task, "note": note, "chat": chat}))`).split('\n').pop())
+  try {
+    for (const width of WIDTHS) {
+      sessions[width] = await session('owner@lifeos.test', width)
+      const pg = sessions[width].page
+      await check('TODAY.107', `${width} px: a task's Related tab groups what is connected by kind, a goal's Related does not repeat its tasks, and + Link something is offered`, async () => {
+        await sessions[width].open(`/life/today?open=task:${made.task}&ptab=links`)
+        await pg.locator('[data-related]').waitFor({ timeout: 15000 })
+        const tabs = (await pg.locator('[data-pane-tabs] [role="tab"]').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim())
+        must(tabs.includes('Related') && !tabs.includes('Links'), 'the tabs are ' + tabs.join())
+        const kinds = await pg.locator('[data-related-group]').evaluateAll((els) => els.map((e) => e.dataset.kind))
+        must(kinds.includes('Note') && kinds.includes('Chat') && new Set(kinds).size === kinds.length, 'the groups are ' + kinds.join())
+        must(await pg.locator('[data-related-add]').count() === 1, '+ Link something is missing')
+        await sessions[width].open(`/life/today?open=goal:${made.goal}&ptab=links`)
+        await pg.locator('[data-related]').waitFor({ timeout: 15000 })
+        const rows = await pg.locator('[data-related-row]').allInnerTexts()
+        must(rows.some((r) => r.includes('I172 note')), 'the goal does not list its note: ' + rows.join(' | '))
+        must(!rows.some((r) => r.includes('I172 task')), 'the goal repeats its task: ' + rows.join(' | '))
+        must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      })
+    }
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
+    bench(`frappe.set_user("Administrator")
+for dt, n in (("Life Task", "${made.task}"), ("Life Note", "${made.note}"), ("Life Chat Log", "${made.chat}"), ("Life Goal", "${made.goal}")):
+    frappe.db.delete("Life Link", {"from_name": n}); frappe.db.delete("Life Link", {"to_name": n})
+    frappe.delete_doc(dt, n, force=1, ignore_permissions=True)`)
+  }
+}

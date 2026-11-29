@@ -27,6 +27,8 @@
   "archived_on",
   "archive_reason",
   "person",
+  "merged_into_doctype",
+  "merged_into",
   "someday_section",
   "is_someday",
   "someday_on",
@@ -173,6 +175,21 @@
    "fieldtype": "Link",
    "label": "About (person or organisation)",
    "options": "Life Person"
+  },
+  {
+   "fieldname": "merged_into_doctype",
+   "fieldtype": "Data",
+   "label": "Merged into (type)",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "Issue 172: the Brain's page of this note now lives on its subject."
+  },
+  {
+   "fieldname": "merged_into",
+   "fieldtype": "Data",
+   "label": "Merged into",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "someday_section",

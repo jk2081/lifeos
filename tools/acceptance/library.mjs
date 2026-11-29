@@ -291,12 +291,12 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
     await s.api('library.save', { space: SPACE, title: `UX child ${width} ${stamp}`, content_md: 'A child.', area: uxArea, parent_note: parent })
     const leaf = one('Life Note', "is_archived=0 and name not in (select ifnull(parent_note,'') from `tabLife Note`)")
     const KINDS = [
-      ['task:' + one('Life Task', 'is_archived=0'), ['Details', 'Notes', 'Links']],
-      ['note:' + parent, ['Note', 'Notes under this one', 'Links']],
-      ['note:' + leaf, ['Note', 'Links']],
+      ['task:' + one('Life Task', 'is_archived=0'), ['Details', 'Notes', 'Related']],
+      ['note:' + parent, ['Note', 'Notes under this one', 'Related']],
+      ['note:' + leaf, ['Note', 'Related']],
       ['goal:' + one('Life Goal', "horizon='12 weeks'"), null], // Actions, Tasks, History across cycles, Links
-      ['goal:' + ux.goal, ['Tasks', 'Links']], // an open-ended goal (a project before set 6) has no actions
-      ['chat:' + one('Life Chat Log', "is_archived=0 and ifnull(transcript_md, '')=''"), ['Summary', 'Open items', 'Made from this', 'Links']],
+      ['goal:' + ux.goal, ['Tasks', 'Related']], // an open-ended goal (a project before set 6) has no actions
+      ['chat:' + one('Life Chat Log', "is_archived=0 and ifnull(transcript_md, '')=''"), ['Summary', 'Open items', 'Made from this', 'Related']],
       ['vault:' + one('Life Vault Document', 'is_archived=0'), ['Details', 'File']],
       ['day:' + today, []], ['vault:new', []],
     ]
@@ -306,7 +306,7 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
       await paneTitle()
       await settle()
       const got = await tabsOf()
-      const expect = want || (got.includes('History across cycles') ? ['Actions', 'Tasks', 'History across cycles', 'Links'] : ['Actions', 'Tasks', 'Links'])
+      const expect = want || (got.includes('History across cycles') ? ['Actions', 'Tasks', 'History across cycles', 'Related'] : ['Actions', 'Tasks', 'Related'])
       must(JSON.stringify(got) === JSON.stringify(expect), `${ref}: tabs ${JSON.stringify(got)}, not ${JSON.stringify(expect)}`)
       if (!expect.length) { must(!(await pg.locator('[data-pane-tabs]').count()), `${ref}: a tab bar with no tabs`); continue }
       // the last tab is in the URL as ptab= and survives a reload; the first adds nothing
@@ -1724,5 +1724,84 @@ frappe.db.delete("Life Inbox Item", {"title": "I164L mail ${width} ${stamp}"})`)
   } finally {
     clean()
     await s.ctx.close()
+  }
+}
+
+// ---- the Brain's pages live on their subjects, and the People list (issue 172) ----
+{
+  const T = `I172 Amit ${stamp}`
+  const seeded = JSON.parse(bench(`import json
+from lifeos.library import subject_pages
+sp = "${SPACE}"
+org = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Works", "kind": "Organisation"}).insert(ignore_permissions=True).name
+person = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T}", "kind": "Person", "organisation": org, "role": "Plant head"}).insert(ignore_permissions=True).name
+item = frappe.get_doc({"doctype": "Life Inbox Item", "space": sp, "title": "${T} email", "source_type": "Email", "status": "Done", "raw_text": "x"}).insert(ignore_permissions=True).name
+note = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T}", "collection": "Wiki", "summary": "Person", "content_md": "He runs the plant. [1]", "sources": [{"source_doctype": "Life Inbox Item", "source_name": item}]}).insert(ignore_permissions=True)
+subject_pages.join(note)
+print(json.dumps({"org": org, "person": person, "note": note.name}))`).split('\n').pop())
+  try {
+    for (const width of WIDTHS) {
+      const u = await session('owner@lifeos.test', width)
+      const pg = u.page
+      const errors = []
+      pg.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+      try {
+        await check('LIBRARY.62', `${width} px: a person joined to their wiki page appears once in Everything; their pane says "Kept by the Brain" with source chips, offers no editor, and Correct this adds a note`, async () => {
+          await u.open('/life/library?all=1&q=' + encodeURIComponent(T))
+          await pg.locator('[data-library-everything][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForTimeout(500)
+          const titles = await pg.locator('[data-lib-title]').evaluateAll((els) => els.map((e) => e.textContent.trim()))
+          must(titles.filter((t) => t === T).length === 1, `${T} is listed ${titles.filter((t) => t === T).length} times: ${titles.join()}`)
+          await u.open(`/life/today?open=person:${seeded.person}`)
+          await pg.locator('[data-person-pane] [data-brain-page]').waitFor({ timeout: 15000 })
+          const tag = await pg.locator('[data-brain-tag]').innerText()
+          must(tag.includes('Kept by the Brain') && /from 1 record/.test(tag), 'the tag reads: ' + tag)
+          must(await pg.locator('[data-brain-source]').count() === 1, 'the source chip is missing')
+          must(await pg.locator('[data-person-pane] textarea:not([data-brain-correct-text]), [data-person-pane] [contenteditable="true"], [data-person-pane] .cm-editor').count() === 0, 'an editor is offered')
+          await pg.locator('[data-brain-source]').click()
+          await pg.waitForFunction(() => new URL(location.href).searchParams.get('open')?.startsWith('source:'), null, { timeout: 8000 })
+          await u.open(`/life/today?open=person:${seeded.person}`)
+          await pg.locator('[data-brain-correct]').waitFor({ timeout: 15000 })
+          await pg.locator('[data-brain-correct]').click()
+          await pg.locator('[data-brain-correct-text]').fill('He runs two plants.')
+          await pg.locator('[data-brain-correct-save]').click()
+          await pg.locator('[data-brain-correct-text]').waitFor({ state: 'detached', timeout: 8000 })
+          let kept = false
+          for (let i = 0; i < 10 && !kept; i++) { kept = (await u.api('pages.get', { doctype: 'Life Person', name: seeded.person })).notes.some((n) => n.text === 'He runs two plants.'); if (!kept) await pg.waitForTimeout(500) }
+          must(kept, 'the correction was not kept as a note')
+          must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+          must(!errors.length, 'script errors: ' + errors.join(' | '))
+        })
+        await check('LIBRARY.63', `${width} px: People: the Organisation filter shows only organisations with their count of people, a person's row shows their organisation, and the columns are there`, async () => {
+          await u.open(`/life/library/people?kind=Organisation&q=${encodeURIComponent(T)}`)
+          await pg.locator('[data-library-people][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForFunction(() => document.querySelectorAll('[data-people-row]').length === 1, null, { timeout: 8000 })
+          const org = pg.locator('[data-people-row]')
+          must((await org.getAttribute('data-kind')) === 'Organisation', 'a person is listed under Organisation')
+          must((await org.locator('[data-people-line]').innerText()).includes('1 person'), 'the organisation does not say how many people it has: ' + await org.innerText())
+          await u.open(`/life/library/people?kind=Person&q=${encodeURIComponent(T)}`)
+          await pg.locator('[data-library-people][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForFunction(() => document.querySelectorAll('[data-people-row]').length === 1, null, { timeout: 8000 })
+          const row = pg.locator('[data-people-row]')
+          must((await row.locator('[data-people-line]').innerText()).includes(`${T} Works`), 'the person does not show their organisation: ' + await row.innerText())
+          for (const col of ['data-people-waiting', 'data-people-month', 'data-people-last']) must(await row.locator(`[${col}]`).count() === 1, `the ${col} column is missing`)
+          must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+          must(!errors.length, 'script errors: ' + errors.join(' | '))
+        })
+      } finally {
+        await u.ctx.close()
+      }
+    }
+  } finally {
+    bench(`frappe.set_user("Administrator")
+for dt, f in (("Life Note", "title"), ("Life Inbox Item", "title")):
+    for n in frappe.get_all(dt, filters={f: ["like", "${T}%"]}, pluck="name"):
+        frappe.db.delete("Life Link", {"to_name": n})
+        frappe.delete_doc(dt, n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "${T}%"]}, pluck="name"):
+    frappe.db.delete("Comment", {"reference_doctype": "Life Person", "reference_name": n})
+    frappe.db.set_value("Life Person", n, "organisation", None)
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "${T}%"]}, pluck="name"):
+    frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)`)
   }
 }

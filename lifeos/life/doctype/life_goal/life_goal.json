@@ -27,6 +27,9 @@
   "actions",
   "outcome",
   "result_note",
+  "brief_md",
+  "brief_sources",
+  "brief_on",
   "notes_md",
   "completed_on",
   "last_activity_on",
@@ -182,6 +185,26 @@
    "fieldname": "result_note",
    "fieldtype": "Small Text",
    "label": "Result Note"
+  },
+  {
+   "fieldname": "brief_md",
+   "fieldtype": "Long Text",
+   "label": "Brain's page",
+   "read_only": 1,
+   "description": "Written by the Brain. Never edited by hand."
+  },
+  {
+   "fieldname": "brief_sources",
+   "fieldtype": "Long Text",
+   "label": "Brain's page sources",
+   "read_only": 1,
+   "description": "JSON: the records the page cites"
+  },
+  {
+   "fieldname": "brief_on",
+   "fieldtype": "Datetime",
+   "label": "Brain's page written",
+   "read_only": 1
   },
   {
    "fieldname": "notes_md",

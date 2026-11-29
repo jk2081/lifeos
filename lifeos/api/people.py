@@ -8,6 +8,7 @@ import re
 import frappe
 from frappe import _
 from frappe.query_builder import Order
+from frappe.utils import getdate, nowdate
 
 from lifeos.api import pages
 from lifeos.library import briefs, people as rules, subjects
@@ -71,18 +72,18 @@ def _mentions(space, person, limit=MENTION_CAP, linked=()):
 	return rows[:limit], len(rows)
 
 
-def _person_row(p, last, people_count, org_names, areas, summaries):
-	line = summaries.get(p.wiki_page) or " · ".join(x for x in (p.role or p.relation, org_names.get(p.organisation)) if x)
+def _person_row(p, last, people_count, org_names, areas, waiting=None, month=0):
+	line = " · ".join(x for x in (p.role or p.relation, org_names.get(p.organisation)) if x)
 	return {"name": p.name, "kind": p.kind or "Person", "letter": "O" if p.kind == "Organisation" else "P", "title": p.full_name, "line": line,
 		"role": p.role or p.relation, "organisation": p.organisation, "organisation_name": org_names.get(p.organisation), "people_count": people_count.get(p.name, 0),
-		"area": p.area, "area_name": areas.get(p.area), "wiki_page": p.wiki_page, "last": last}
+		"area": p.area, "area_name": areas.get(p.area), "wiki_page": p.wiki_page, "last": last, "waiting": (waiting or {}).get(p.name, 0), "mentions_month": month}
 
 
 @frappe.whitelist(methods=["GET"])
 def list(space: str | None = None, kind: str | None = None, q: str | None = None, area: str | None = None, start: int | None = 0, page_length: int | None = 50):
 	"""People and organisations of a space, by name. kind: Person or Organisation. q: a word in the name, another name, the role or the
 	organisation. area (with its parts). Each row: name, kind, letter (P, O), title, line (one line about them), role, organisation_name,
-	people_count (for an organisation), area_name, last (the newest thing that mentions them: ref, kind, title, date, or null).
+	people_count (for an organisation), area_name, last (the newest thing that mentions them: ref, kind, title, date, or null), waiting (open tasks waiting on them) and mentions_month.
 	`total` is what the filters match; `counts` has Person and Organisation totals for the space."""
 	space = permissions.resolve_space(space)
 	start, page_length = page(start, page_length)
@@ -106,22 +107,26 @@ def list(space: str | None = None, kind: str | None = None, q: str | None = None
 	counts = {k: frappe.db.count("Life Person", {"space": space, "kind": k}) for k in KINDS}
 	org_names = names_map("Life Person", [r.organisation for r in rows], "full_name")
 	areas = names_map("Life Area", [r.area for r in rows], "area_name")
-	summaries = names_map("Life Note", [r.wiki_page for r in rows], "summary")
+	t = frappe.qb.DocType("Life Task")
+	waiting = count_by("Life Task", "waiting_on_person", [t.space == space, t.is_archived == 0, t.status.isin(["Open", "Doing", "Waiting"]), t.waiting_on_person.isin([r.name for r in rows] or [""])])
+	month_start = str(getdate(nowdate()).replace(day=1))
 	p = frappe.qb.DocType("Life Person")
 	members = count_by("Life Person", "organisation", [p.space == space, p.organisation.isin([r.name for r in rows] or [""])])
 	aliases = names_map("Life Person", [r.name for r in rows], "aliases")
 	out = []
 	for r in rows:
-		got, n = _mentions(space, {**r, "aliases": aliases.get(r.name)}, limit=1)
+		got, n = _mentions(space, {**r, "aliases": aliases.get(r.name)})
 		last = {k: got[0][k] for k in ("ref", "kind", "title", "date")} if got else None
-		out.append(_person_row(r, last, members, org_names, areas, summaries))
+		out.append(_person_row(r, last, members, org_names, areas, waiting, sum(1 for g in got if g["date"] >= month_start)))
 	return {"space": space, "rows": out, "total": total, "start": start, "page_length": page_length, "counts": counts}
 
 
 def _text(person):
 	"""Who they are: the linked wiki page's text, else the person's own notes."""
 	if person.wiki_page and frappe.has_permission("Life Note", "read", person.wiki_page):
-		note = frappe.db.get_value("Life Note", person.wiki_page, ["title", "summary", "content_md", "is_sensitive"], as_dict=True)
+		note = frappe.db.get_value("Life Note", person.wiki_page, ["title", "summary", "content_md", "is_sensitive", "merged_into"], as_dict=True)
+		if note and note.merged_into:  # joined to the person (issue 172): the text is their page
+			return {"page": None, "text": person.get("brief_md") or note.content_md or ""}
 		if note and not (note.is_sensitive and permissions.vault_hidden(person.space)):
 			return {"page": {"name": person.wiki_page, "title": note.title, "summary": note.summary}, "text": note.content_md or ""}
 	return {"page": None, "text": person.notes_md or ""}
@@ -142,7 +147,7 @@ def get(name: str):
 	linked = pages.linked_items("Life Person", doc.name)
 	brief = briefs.read("Life Person", doc.name)
 	return {"name": doc.name, "space": doc.space, "kind": doc.kind or "Person", "title": doc.full_name, "role": doc.role or doc.relation,
-		"email": doc.email, "phone": doc.phone, "path": pages.area_path(doc.area), "brief": brief["md"] if brief else None,
+		"email": doc.email, "phone": doc.phone, "path": pages.area_path(doc.area), "brief": brief["md"] if brief else None, "brain": brief,
 		"open": pages.open_work("Life Person", doc, linked), "related": pages.related_people("Life Person", doc, linked),
 		"aliases": split_aliases(doc.aliases), "area": doc.area, "area_name": frappe.db.get_value("Life Area", doc.area, "area_name") if doc.area else None,
 		"organisation": org, "people": [{"name": m.name, "title": m.full_name, "role": m.role or m.relation} for m in members],

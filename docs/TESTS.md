@@ -50,6 +50,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
 | A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the Waiting on me and Waiting on others cards; a waiting task on Today from its check-by or when starred; Copied on in a person's Mentions | `test_brain.TestRoutes`, `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
+| The Brain's page lives on its subject: the merge (dry run, links moved, note archived, second run changes nothing), the wiki pass and `wiki.get_page`/`update_page` on the one store, Correct this | `test_library.TestBrainPagesLiveOnSubjects` | `LIBRARY.62`, `LIBRARY.63`, `TODAY.107` |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
 | Google through Life OS: acts, switches, the log and undo | `test_agents.TestGoogleActs`, `test_gmail.TestMailSearch`, `test_gmail.TestMailSearch` | `BRAIN.52` to `BRAIN.54` |
@@ -77,7 +78,7 @@ What opens over every screen: layers, the URL that holds them, Back and Esc, the
 - `CORE.8` G3: no raw `<button>`, `<select>`, `<input>` or `<textarea>` outside `components/ui/`; a fixture with a raw `<select>` fails
 - `CORE.9` G4: every file in `components/ui/` is listed in `COMPONENTS.md`; a hand-built row or heading in a file outside the baseline fails
 
-### Today (`tools/acceptance/today.mjs`, 66 checks)
+### Today (`tools/acceptance/today.mjs`, 67 checks)
 
 Day, Week, Month and Year, the numbers that open lists, Reset, rhythm banners, the first-run guide, Today's tasks.
 
@@ -165,6 +166,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.104` Chat about this on a task opens a new empty chat with the About chip and focus; the chat is then on the task's Links, at 390 and 1440 px
 - `TODAY.105` a task with two earlier chats shows "2 earlier chats about this" and open lists both
 - `TODAY.106` a long thread opened from History lands on its last message
+- `TODAY.107` a task's Related tab groups what is connected by kind and offers + Link something; a goal's Related does not repeat its tasks, at 390 and 1440 px
 - `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.99` a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page, at 390 and 1440 px
 - `TODAY.100` a task made from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email (tinted), the digest link opens the digest on that line (tinted, fading), and Back returns to the task, at 390 and 1440 px
@@ -356,7 +358,7 @@ Unit tests: `test_goals.py`; `test_tasks.py` (All tasks, No goal, task filters a
 - `GOALS.83` Goals' place tabs show one line, at 390 and 1440 px in light and dark
 - `GOALS.82` Goals with an also-in goal and a focus with no goal fits at 390 and 1440 px in light and dark
 
-### Library (`tools/acceptance/library.mjs`, 52 checks)
+### Library (`tools/acceptance/library.mjs`, 54 checks)
 
 Everything, Notes, Documents, People, Chats, files, search and the graph, and the list screens' panes, filters and remembered views.
 
@@ -415,6 +417,8 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.59` a page made in Chat shows Sources 1 as "Chat · date · title" and the row opens that chat in the Drawer, at 390 and 1440 px
 - `LIBRARY.60` in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>", at 390 and 1440 px
 - `LIBRARY.61` a person's Mentions show the lines they were copied on, marked "copied", at 390 and 1440 px
+- `LIBRARY.62` a person joined to their wiki page appears once in Everything; their pane says "Kept by the Brain" with source chips, offers no editor, and Correct this adds a note, at 390 and 1440 px
+- `LIBRARY.63` People: the Organisation filter shows only organisations with their count of people, a person's row shows their organisation, and the waiting, this-month and last-contact columns are there, at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` ⋯ › Hand off… opens the same dialog and person picker

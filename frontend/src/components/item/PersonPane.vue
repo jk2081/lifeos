@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-person-pane>
-    <Card v-if="brief" data-person-brief><Md :text="brief" /></Card>
-    <Card v-else-if="loaded"><EmptyState line="No brief yet. The Brain writes one once there is enough about them." /></Card>
+    <BrainPage v-if="brief" doctype="Life Person" :name="name" data-person-brief />
+    <Card v-else-if="loaded" data-person-no-brief><EmptyState line="No brief yet. The Brain writes one once there is enough about them." /></Card>
     <section v-if="owe.owe_me.length || owe.i_owe.length" class="flex flex-col gap-3" data-person-owed>
       <div v-if="owe.owe_me.length" data-person-owe-me>
         <SectionHead :count="owe.owe_me.length">What they owe you</SectionHead>
@@ -63,7 +63,7 @@ import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import SectionHead from '@/components/ui/SectionHead.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import Md from '@/components/Md.vue'
+import BrainPage from '@/components/BrainPage.vue'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { short } from '@/lib/dates'

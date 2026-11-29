@@ -1114,3 +1114,70 @@ class TestJoinByDomain(LifeTestCase):
 		out = people_tool._add(PRIVATE, "Chatty", email="c@acme.example")
 		self.assertEqual(out[1]["organisation"], self.acme)
 		self.assertEqual(out[2]["clear"], [["Life Person", out[1]["person"], "organisation"]])
+
+
+from lifeos.library import subject_pages  # noqa: E402
+
+
+class TestBrainPagesLiveOnSubjects(LifeTestCase):
+	"""Issue 172: one record per subject. The Brain's page is the subject's own `brief_md`; a wiki note about it is joined and archived."""
+
+	def note(self, title, text, **kw):
+		return self.make("Life Note", title=title, collection="Wiki", content_md=text, summary="About it", space=PRIVATE, **kw)
+
+	def test_1_the_merge_joins_a_wiki_page_to_its_person_and_a_second_run_changes_nothing(self):
+		person = self.make("Life Person", full_name="Amit Mukherjee q172", space=PRIVATE)
+		page = self.note("Amit Mukherjee q172", "# Amit\nRuns the Kolkata plant. Prefers calls.")
+		pointer = self.note("Plant notes q172", "Talk to [[Amit Mukherjee q172]] first.")
+		row = frappe.db.get_value("Life Link", {"from_name": pointer.name, "to_name": page.name})
+		self.assertTrue(row)
+		dry = subject_pages.merge_all(apply=False, space=PRIVATE)
+		self.assertIn(page.name, [j["page"] for j in dry["joined"]])
+		self.assertEqual(frappe.db.get_value("Life Note", page.name, "is_archived"), 0)  # the dry run changes nothing
+		self.assertFalse(frappe.db.get_value("Life Person", person.name, "brief_md"))
+		subject_pages.merge_all(apply=True, space=PRIVATE)
+		self.assertEqual(frappe.db.get_value("Life Person", person.name, "brief_md"), "# Amit\nRuns the Kolkata plant. Prefers calls.")
+		self.assertEqual(frappe.db.get_value("Life Note", page.name, "is_archived"), 1)
+		self.assertTrue(frappe.db.exists("Life Note", page.name))  # archived, not deleted
+		self.assertEqual(frappe.db.get_value("Life Link", row, ["to_doctype", "to_name"]), ("Life Person", person.name))
+		again = subject_pages.merge_all(apply=True, space=PRIVATE)
+		self.assertNotIn(page.name, [j["page"] for j in again["joined"]])
+
+	def test_1b_a_longer_page_on_the_person_is_kept_and_areas_and_goals_join_by_title(self):
+		person = self.make("Life Person", full_name="Long q172", space=PRIVATE)
+		frappe.db.set_value("Life Person", person.name, "brief_md", "A long page the Brain already wrote about them, with many facts.")
+		short = self.note("Long q172", "Short.")
+		area = frappe.get_all("Life Area", filters={"space": PRIVATE, "is_focus": 0}, pluck="name", limit=1)[0]
+		area_title = frappe.db.get_value("Life Area", area, "area_name")
+		about_area = self.note(area_title, "What the Brain knows about this area.")
+		subject_pages.merge_all(apply=True, space=PRIVATE)
+		self.assertEqual(frappe.db.get_value("Life Person", person.name, "brief_md"), "A long page the Brain already wrote about them, with many facts.")
+		self.assertEqual(frappe.db.get_value("Life Note", short.name, "is_archived"), 1)
+		self.assertEqual(frappe.db.get_value("Life Area", area, "brief_md"), "What the Brain knows about this area.")
+		self.assertEqual(frappe.db.get_value("Life Note", about_area.name, "is_archived"), 1)
+
+	def test_2_the_wiki_pass_writes_the_persons_page_in_the_one_store_and_get_page_reads_it(self):
+		person = self.make("Life Person", full_name="Wiki Pass q172", space=PRIVATE)
+		made = wiki.create_page(space=PRIVATE, title="Wiki Pass q172", content_md="First facts.", summary="Person", about="Person")
+		self.assertEqual(frappe.db.get_value("Life Person", person.name, "brief_md"), "First facts.")  # a new page about a person is written on them
+		got = wiki.get_page(made["name"])
+		self.assertEqual((got["content_md"], got["subject"]), ("First facts.", {"doctype": "Life Person", "name": person.name}))
+		out = wiki.update_page(made["name"], content_md="First facts. Second facts.", base_version=got["version"])
+		self.assertFalse(out["conflict"])
+		self.assertEqual(frappe.db.get_value("Life Person", person.name, "brief_md"), "First facts. Second facts.")
+		self.assertEqual(wiki.get_page(made["name"])["content_md"], "First facts. Second facts.")
+		stale = wiki.update_page(made["name"], content_md="x", base_version="2000-01-01 00:00:00")
+		self.assertTrue(stale["conflict"])
+		self.assertEqual(frappe.db.count("Life Person", {"full_name": "Wiki Pass q172"}), 1)  # one record, never two
+
+	def test_3_correct_this_adds_a_note_and_marks_the_page_to_be_written_again(self):
+		from lifeos.api import pages as pages_api
+		from lifeos.library import briefs
+
+		person = self.make("Life Person", full_name="Correct q172", space=PRIVATE)
+		frappe.db.set_value("Life Person", person.name, {"brief_md": "He lives in Pune. [1]", "brief_on": frappe.utils.now_datetime()})
+		self.assertFalse(briefs.stale("Life Person", person.name))
+		got = pages_api.correct("Life Person", person.name, "He lives in Surat.")
+		self.assertEqual([n["text"] for n in got["notes"]], ["He lives in Surat."])
+		self.assertTrue(briefs.stale("Life Person", person.name))
+		self.assertEqual(pages_api.brain("Life Person", person.name)["md"], "He lives in Pune. [1]")  # never edited by hand

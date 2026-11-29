@@ -6,6 +6,8 @@
       :label="info?.goal.on_hold && d.goal.outcome === 'In Progress' ? 'On hold' : d.goal.outcome" />
       <span class="text-sm text-ink-gray-6">{{ headline }}</span>
       <Button v-if="writable && info && !info.goal.is_archived" class="ml-auto" size="sm" icon-left="lucide-pencil" label="Edit" data-pane-goal-edit @click="editOpen = true" /></div>
+    <!-- the Brain's page on this goal (issue 172); the Pages tab shows it from the next issue -->
+    <BrainPage doctype="Life Goal" :name="name" data-pane-goal-brain />
     <!-- Filed under: its main area, and the other places it is also in (issue 137), as on a task -->
     <div v-if="info" class="flex flex-wrap items-center gap-2 text-sm text-ink-gray-6" data-pane-filed>
       <span>Filed under</span>
@@ -70,7 +72,7 @@
         <div class="min-w-0 flex-1"><div class="break-words text-base-medium text-ink-gray-9">{{ h.cycle_title }}</div><div class="text-sm text-ink-gray-6">{{ h.cycle_status }}{{ h.result_note ? ' · ' + h.result_note : '' }}</div></div>
         <span class="w-10 text-right tabular-nums text-ink-gray-8">{{ Math.round(h.score) }}%</span><Badge :label="h.outcome" /></Row></Card>
     </section>
-    <Backlinks v-if="on('links')" tab doctype="Life Goal" :name="d.goal.name" :items="links" />
+    <Backlinks v-if="on('links')" tab doctype="Life Goal" :name="d.goal.name" :items="links" :hide="GOAL_TABS" />
 
     <GoalEditDialog v-if="info && writable" v-model="editOpen" :goal="info.goal" :weekly-actions="d.goal.actions || []" :space="info.space" @saved="async () => { await load(); emit('changed') }" />
     <Dialog v-model:open="closeOpen" title="Close goal" size="sm" :actions="[{ label: 'Cancel', onClick: ({ close }) => close() }, { label: 'Close goal', variant: 'solid', onClick: closeGoal }]">
@@ -90,6 +92,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Badge, Button, Dialog, Progress, Select, TextInput, Textarea, toast } from 'frappe-ui'
+import BrainPage from '@/components/BrainPage.vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import CountLink from '@/components/ui/CountLink.vue'
@@ -105,6 +108,7 @@ import { useRoute } from 'vue-router'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { loadBacklinks } from '@/lib/links'
+const GOAL_TABS = ['Task', 'task for this goal'] // what the goal's own Tasks tab shows
 import { canWrite, store } from '@/lib/store'
 import { short } from '@/lib/dates'
 import { plural } from '@/lib/plural'
@@ -114,7 +118,7 @@ import { openRef } from '@/lib/pane'
 const OUTCOMES = ['Achieved', 'Partly Achieved', 'Not Achieved', 'Dropped']
 const props = defineProps({ name: String, type: String, tab: String })
 const emit = defineEmits(['meta', 'missing', 'changed', 'close'])
-// The pane's tabs: Actions (with the result note at the top), Tasks, History across cycles, Links. Annual and open goals
+// The pane's tabs: Actions (with the result note at the top), Tasks, History across cycles, Related. Annual and open goals
 // have no weekly actions and no cycles, so they have Tasks and Links only.
 const route = useRoute()
 const planning = computed(() => route.query.review === '1' && !!activeReview.value && activeReview.value.kind === 'weekly')
@@ -138,7 +142,7 @@ const headline = computed(() => {
 })
 async function load() {
   try {
-    ;[d.value, links.value, info.value] = await Promise.all([itemData.goals.detail({ goal: props.name }), loadBacklinks('Life Goal', props.name),
+    ;[d.value, links.value, info.value] = await Promise.all([itemData.goals.detail({ goal: props.name }), loadBacklinks('Life Goal', props.name, GOAL_TABS),
       itemData.goals.get({ goal: props.name })])
     loadLookups()
     const x = d.value
@@ -151,7 +155,7 @@ async function load() {
     emit('meta', { title: g.title, area: g.area, area_name: g.area_name, fullPage: `/goals/${g.name}`,
       sub: x.is_someday ? 'On the Someday list' : x.cycle ? `${g.actions.length} action${g.actions.length === 1 ? '' : 's'}` : x.horizon + ' goal',
       someday: canWrite() && g.outcome === 'In Progress' && !x.is_someday ? { doctype: 'Life Goal', name: g.name } : null,
-      tabs: [...tabs, { value: 'links', label: 'Links', count: links.value.length, noun: 'linked records' }] })
+      tabs: [...tabs, { value: 'links', label: 'Related', count: links.value.length, noun: 'related records' }] })
   } catch (e) {
     emit('missing')
   }

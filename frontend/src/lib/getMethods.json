@@ -78,6 +78,7 @@
  "lifeos.api.pages.get",
  "lifeos.api.pages.index",
  "lifeos.api.pages.pinned",
+ "lifeos.api.pages.brain",
  "lifeos.api.people.list",
  "lifeos.api.people.get",
  "lifeos.api.people.options",

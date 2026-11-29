@@ -263,6 +263,34 @@ def rewrite(doctype: str, name: str):
 	return {**res, "brief": briefs.read(doctype, name)}
 
 
+@frappe.whitelist(methods=["GET"])
+def brain(doctype: str, name: str):
+	"""The Brain's page on a person, organisation, area or goal (issue 172): {md, sources, on, stale, note_count} or null. Read-only: nothing edits it."""
+	from lifeos.library import subject_pages
+
+	if doctype not in subject_pages.TYPES:
+		frappe.throw(_("{0} has no Brain page.").format(doctype), title=_("No page here"))
+	permissions.get_doc_checked(doctype, name, "read")
+	page = briefs.read(doctype, name)
+	return {**page, "n_sources": len(page["sources"]), "corrections": len(_notes(doctype, name))} if page else None
+
+
+@frappe.whitelist(methods=["POST"])
+def correct(doctype: str, name: str, text: str):
+	"""Correct this: add a note to the page; the Brain writes the page again on its next pass. (Fixing the record underneath is done on the record.)"""
+	from lifeos.library import subject_pages
+
+	_people_only()
+	if doctype not in subject_pages.TYPES:
+		frappe.throw(_("{0} has no Brain page.").format(doctype), title=_("No page here"))
+	permissions.get_doc_checked(doctype, name, "write")
+	text = strip_html_tags(text or "").strip()
+	if not text:
+		frappe.throw(_("Write what is wrong first."), title=_("Nothing to save"))
+	briefs.correct(doctype, name, text)
+	return {"notes": _notes(doctype, name)}
+
+
 @frappe.whitelist(methods=["POST"])
 def rename(doctype: str, name: str, title: str):
 	_people_only()

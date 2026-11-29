@@ -22,9 +22,11 @@ CITE = re.compile(r"\[(\d+)\]")
 def stale(doctype: str, name: str) -> bool:
 	"""Something new was linked since the brief was written (or there is no brief yet and something is linked)."""
 	last = subjects.last_linked(doctype, name)
+	on = frappe.db.get_value(doctype, name, "brief_on")
+	if not on and frappe.db.get_value(doctype, name, "brief_md"):  # a correction (issue 172) marks the page to be written again
+		return True
 	if not last:
 		return False
-	on = frappe.db.get_value(doctype, name, "brief_on")
 	return not on or last > on
 
 
@@ -45,6 +47,11 @@ def _about(doctype: str, name: str) -> dict:
 		"organisation": frappe.db.get_value("Life Person", p.organisation, "full_name") if p.organisation else None,
 		"also_called": subjects.split_aliases(p.aliases),
 		"people": frappe.get_all("Life Person", filters={"organisation": name}, pluck="full_name", limit=20) if p.kind == "Organisation" else []}
+
+
+def _corrections(doctype: str, name: str) -> list:
+	rows = frappe.get_all("Comment", filters={"reference_doctype": doctype, "reference_name": name, "comment_type": "Comment"}, pluck="content", order_by="creation desc", limit=10)  # system: the Brain reads the owner's notes on a page it writes
+	return [" ".join(frappe.utils.strip_html_tags(r or "").split())[:500] for r in rows]
 
 
 def rewrite(doctype: str, name: str, force: bool = False) -> dict:
@@ -68,7 +75,7 @@ def rewrite(doctype: str, name: str, force: bool = False) -> dict:
 
 	space = frappe.db.get_value(doctype, name, "space")
 	data = {"about": _about(doctype, name), "sources": [{"n": i + 1, "kind": e["kind"], "date": e["date"], "title": e["title"], "text": (e["text"] or "")[:TEXT_CHARS]} for i, e in enumerate(shown)],
-		"sensitive_sources_not_shown": hidden}
+		"sensitive_sources_not_shown": hidden, "corrections": _corrections(doctype, name)}
 	answer = call.ask(SKILL, data, space)
 	if not answer:
 		return {"written": False, "reason": answer.reason or "no answer", "sources": 0}
@@ -105,7 +112,16 @@ def read(doctype: str, name: str) -> dict | None:
 	row = frappe.db.get_value(doctype, name, list(FIELDS), as_dict=True)
 	if not row or not row.brief_md:
 		return None
-	return {"md": row.brief_md, "sources": json.loads(row.brief_sources or "[]"), "on": str(row.brief_on) if row.brief_on else None, "stale": stale(doctype, name)}
+	return {"md": row.brief_md, "sources": json.loads(row.brief_sources or "[]"), "on": str(row.brief_on) if row.brief_on else None,
+		"stale": stale(doctype, name) if doctype in subjects.SUBJECTS else False}  # a goal's page (issue 172) is kept by the wiki pass, not by links
+
+
+def correct(doctype: str, name: str, text: str) -> None:
+	"""Correct this (issue 172): the owner's correction is kept as a note on the page (a Comment, read by the Brain) and the page is marked to be
+	written again on the Brain's next pass, which is what makes it stale. The page itself is never edited by hand."""
+	frappe.get_doc(doctype, name).add_comment("Comment", text[:5000])
+	if doctype in subjects.SUBJECTS:
+		frappe.db.set_value(doctype, name, "brief_on", None, update_modified=False)
 
 
 def run_daily():
