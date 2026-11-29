@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col" data-review-tasks>
-    <div class="page-body !gap-4">
+    <div class="page-body !gap-4 md:max-h-[calc(100vh-300px)] md:overflow-y-auto" data-review-tasks-body>
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 class="text-xl-semibold text-ink-gray-9">Your commitments</h2>
