@@ -535,7 +535,7 @@ print(json.dumps(out))`)
 	print(json.dumps("allowed"))
 except frappe.PermissionError:
 	print(json.dumps("refused"))`)
-    must(after === 'refused', 'the agent can still edit a page kept in My notes: ' + 'DBG coll=' + (await docOf(refused.page)).collection + ' btn=' + (await pg.locator('[data-move-collection]').allInnerTexts()) + ' agent=' + after)
+    must(after === 'refused', 'the agent can still edit a page kept in My notes')
     return 'refused, conflict, undone, kept'
   })
 

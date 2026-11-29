@@ -593,6 +593,10 @@ def with_progress(rows):
 	return rows
 
 
+# the kinds the goal page's own tabs show, so its Related tab leaves them out (Goal.vue) and its count does the same
+PAGE_OWN_KINDS = ("Task", "Note", "Inbox item")
+
+
 def tab_counts_of(space, goal, include_archived=0):
 	"""The count on each tab of the goal page: what that tab's list shows when it opens, asked of the same list method the
 	main screen uses, so the number equals that screen filtered by this goal."""
@@ -605,7 +609,7 @@ def tab_counts_of(space, goal, include_archived=0):
 		"notes": library.list(space=space, goal=goal, include_archived=inc, page_length=1, collection="all")["total"],
 		"captures": sources.list(space=space, goal=goal, include_archived=inc, page_length=1)["total"],
 		"chats": chats.list(space=space, goal=goal, include_archived=inc, page_length=1)["total"],
-		"links": len(links.backlinks("Life Goal", goal)),
+		"links": len([r for r in links.backlinks("Life Goal", goal) if r["kind"] not in PAGE_OWN_KINDS]),
 		"pages": len(library.pages_of("Life Goal", goal)),
 		"people": len(people(goal)),
 	}

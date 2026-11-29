@@ -229,7 +229,7 @@ for (const width of WIDTHS) {
             must(await pane.isVisible() && new URL(pg.url()).searchParams.get('tab') === t && new URL(pg.url()).pathname === page, `${page} ${t}: a row did not open the pane in the tab`)
           }
         } else {
-          must((await pg.locator('[data-tab-panel="links"] [data-row]').count()) === said, `${page} links: the tab says ${said}, rows ${await pg.locator('[data-tab-panel="links"] [data-row]').count()}`)
+          must((await pg.locator('[data-tab-panel="links"] [data-row]').count()) === said, `${page} links: the tab says ${said}`)
         }
         must((await overflow()) <= 0, `${page} ${t}: the page scrolls sideways`)
         n++
