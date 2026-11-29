@@ -2386,3 +2386,76 @@ print(t.name)`).split('\n').pop()
     bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
   }
 }
+
+// Chat about this (issue 170): a question from a record starts a new conversation about it; a conversation always opens on its last message.
+{
+  const sessions = {}
+  const made = { tasks: [], threads: [] }
+  const seed = (title, scope, n) => bench(`import json
+t = frappe.get_doc({"doctype": "Life Ask Thread", "space": "${SPACE}", "user": "owner@lifeos.test", "title": ${JSON.stringify(title)}, "last_message_on": frappe.utils.now(),
+  ${scope ? `"scope_kind": "record", "scope_label": "About: ${scope.title}", "scope_doctype": "Life Task", "scope_name": "${scope.name}",` : ''}
+  "transcript": json.dumps([{"id": "m%d" % i, "role": "user" if i % 2 == 0 else "assistant", "text": "Line %d of the conversation. " % i + "It runs on a while so the thread is longer than the panel. " * 3} for i in range(${n})])}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+  try {
+    chatOn()
+    for (const width of WIDTHS) {
+      const phone = width < 800
+      sessions[width] = await session('owner@lifeos.test', width)
+      const pg = sessions[width].page
+      const panel = () => pg.locator('[data-ask-panel]:visible').first()
+      const scrolledDown = () => pg.evaluate(() => { const e = document.querySelector('[data-ask-panel] .overflow-y-auto, [data-ask-sheet] .overflow-y-auto'); const all = [...document.querySelectorAll('[data-ask-panel] .overflow-y-auto')].filter((x) => x.offsetParent && x.querySelector('[data-ask-thread]')); const s = all[0] || e; return s.scrollHeight > s.clientHeight && s.scrollTop + s.clientHeight >= s.scrollHeight - 4 })
+      const title = `I170 about me ${width} ${stamp}`
+      const task = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${title}", "status": "Open"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+      made.tasks.push(task)
+      const long = seed(`I170 long ${width} ${stamp}`, null, 40)
+      made.threads.push(long)
+      await check('TODAY.104', `${width} px: Chat about this on a task opens a new, empty conversation with the task's About chip and the composer focused; after a question and its answer the chat is on the task's Links`, async () => {
+        await sessions[width].open(`/life/today?open=ask:${long}`)
+        await panel().locator('[data-ask-answer], [data-ask-thread] *').first().waitFor({ timeout: 15000 })
+        await sessions[width].open(`/life/today?open=task:${task}`)
+        await pg.locator('[data-pane-ask]').click()
+        await panel().waitFor({ timeout: 10000 })
+        await pg.waitForFunction((t) => document.querySelector('[data-ask-scope]')?.textContent.includes(t), title, { timeout: 10000 })
+        must(await panel().locator('[data-ask-answer]').count() === 0 && !(await panel().innerText()).includes('Line 3 of the conversation'), 'the earlier conversation is still shown')
+        must(await pg.evaluate(() => document.activeElement?.matches('[data-ask-input]')), 'the composer is not focused')
+        await pg.locator('[data-ask-input]:visible').fill('What is this task about?')
+        await pg.locator('[data-ask-send]:visible').click()
+        await pg.waitForTimeout(700)
+        await panel().locator('[data-ask-working]').waitFor({ state: 'detached', timeout: 90000 })
+        await panel().locator('[data-ask-answer][data-status="Done"]').last().waitFor({ timeout: 5000 })
+        const links = await sessions[width].api('links.backlinks', { doctype: 'Life Task', name: task })
+        must(links.some((l) => l.doctype === 'Life Ask Thread'), 'the chat is not on the task\'s Links: ' + JSON.stringify(links))
+        made.threads.push(...links.filter((l) => l.doctype === 'Life Ask Thread').map((l) => l.name))
+      })
+      await check('TODAY.105', `${width} px: a task with two earlier chats shows "2 earlier chats about this" above the composer, and open lists both`, async () => {
+        const t2 = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "I170 two ${width} ${stamp}", "status": "Open"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+        made.tasks.push(t2)
+        for (const k of [1, 2]) made.threads.push(seed(`I170 earlier ${k} ${width} ${stamp}`, { title: `I170 two ${width} ${stamp}`, name: t2 }, 4))
+        await sessions[width].open(`/life/today?open=task:${t2}`)
+        await pg.locator('[data-pane-ask]').click()
+        const line = pg.locator('[data-ask-earlier]:visible')
+        await line.waitFor({ timeout: 10000 })
+        must((await line.innerText()).startsWith('2 earlier chats about this'), 'the line reads: ' + await line.innerText())
+        await pg.locator('[data-ask-earlier-open]:visible').click()
+        await pg.locator('[data-history-row]').first().waitFor({ timeout: 10000 })
+        must(await pg.locator('[data-history-row]:visible').count() === 2, 'the list has ' + await pg.locator('[data-history-row]:visible').count() + ' rows')
+      })
+      await check('TODAY.106', `${width} px: a long thread opened from History lands with its last message in view`, async () => {
+        await sessions[width].open('/life/today')
+        if (phone) await pg.locator('[data-chat-bar-open]').click(); else if (!(await pg.locator('[data-ask-panel]:visible').count())) await pg.locator('[data-nav-chat]').click()
+        await panel().waitFor({ timeout: 10000 })
+        await pg.locator('[data-ask-history-open]:visible').click()
+        await pg.locator('[data-history-row] a', { hasText: `I170 long ${width} ${stamp}` }).first().click()
+        await pg.locator('[data-ask-thread]:visible').waitFor({ timeout: 10000 })
+        await pg.waitForTimeout(600)
+        must(await scrolledDown(), 'the thread is not scrolled to its last message')
+      })
+    }
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
+    bench(`for n in ${JSON.stringify(made.threads)}: frappe.delete_doc("Life Ask Thread", n, force=1, ignore_permissions=True)
+for n in ${JSON.stringify(made.tasks)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
+  }
+}

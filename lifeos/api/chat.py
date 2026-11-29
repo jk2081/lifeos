@@ -169,8 +169,10 @@ def thread(name: str):
 
 
 @frappe.whitelist(methods=["GET"])
-def threads(space: str | None = None, q: str | None = None, start: int | str | None = 0, page_length: int | str | None = 30):
-	"""The History tab: this person's threads in a space, newest first, searchable by their titles."""
+def threads(space: str | None = None, q: str | None = None, start: int | str | None = 0, page_length: int | str | None = 30,
+		about_doctype: str | None = None, about_name: str | None = None, exclude: str | None = None):
+	"""The History tab: this person's threads in a space, newest first, searchable by their titles. With `about_doctype` and `about_name`, only the chats about that record
+	(the ones whose scope is it; `exclude` leaves one out, the thread that is open)."""
 	_person()
 	space = permissions.resolve_space(space)
 	start, page_length = page(start, page_length)
@@ -178,6 +180,10 @@ def threads(space: str | None = None, q: str | None = None, start: int | str | N
 	where = [t.user == frappe.session.user, t.space == space]
 	if q:
 		where.append(t.title.like(f"%{q}%") | t.transcript.like(f"%{q}%"))
+	if about_doctype and about_name:
+		where += [t.scope_doctype == about_doctype, t.scope_name == about_name]
+		if exclude:
+			where.append(t.name != exclude)
 	rows = list_query("Life Ask Thread", ["name", "title", "scope_label", "last_message_on", "creation", "channel", "source_system", "space", "flow_session", "transcript"], where, [(fn.IfNull(t.last_message_on, t.creation), Order.desc)])
 	rows = rows.limit(page_length).offset(start).run(as_dict=True)
 	total = count_where("Life Ask Thread", where)
