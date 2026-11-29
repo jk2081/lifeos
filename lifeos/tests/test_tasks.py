@@ -1175,7 +1175,7 @@ class TestRecordPageTabs(LifeTestCase):
 		self.assertEqual(tabs["notes"], 1)
 		self.assertEqual(tabs["captures"], 0)
 		self.assertEqual(tabs["chats"], 0)
-		self.assertGreaterEqual(tabs["links"], 1)
+		self.assertEqual(tabs["links"], 0)  # the note linking here is a page: the Pages tab counts it, Related leaves it out
 		self.assertEqual(tabs["tasks"], tasks.list(space=PRIVATE, goal=p.name, status="open_doing")["total"])
 		self.assertEqual(tabs["notes"], library.list(space=PRIVATE, goal=p.name, collection="all")["total"])
 		self.assertEqual(tabs["chats"], chats.list(space=PRIVATE, goal=p.name)["total"])
