@@ -15,7 +15,7 @@
     <Dialog v-model:open="asking" title="Correct this" size="md" data-brain-correct-dialog>
       <div>
         <p class="mb-2 text-sm text-ink-gray-6">Say what is wrong. It is kept as a note on this page, and the Brain writes the page again on its next pass. If the record underneath is wrong, fix that record.</p>
-        <textarea v-model="text" class="min-h-24 w-full rounded-5 border border-outline-gray-2 bg-surface-base p-2 text-base text-ink-gray-9" aria-label="What is wrong" data-brain-correct-text />
+        <Textarea v-model="text" class="w-full" :rows="4" aria-label="What is wrong" data-brain-correct-text />
       </div>
       <template #actions>
         <div class="flex justify-end"><Button variant="solid" label="Add note" :disabled="!text.trim()" :loading="saving" data-brain-correct-save @click="send" /></div>
@@ -27,13 +27,13 @@
 // The Brain's page on a person, organisation, area or goal (issue 172): read-only, with the records it was written from as chips that open in the Drawer.
 // One component for every author: `author` is "brain" (the tag says so, and Correct this is offered) or "you" (your own page, the next issue).
 import { computed, onMounted, ref, watch } from 'vue'
-import { Badge, Button, Dialog, toast } from 'frappe-ui'
+import { Badge, Button, Dialog, Textarea, toast } from 'frappe-ui'
 import Card from '@/components/ui/Card.vue'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { canWrite } from '@/lib/store'
 import { short } from '@/lib/dates'
-import { openRef } from '@/lib/pane'
+import { openSource as openSourceOf } from '@/lib/pane'
 
 const props = defineProps({ doctype: String, name: String, author: { type: String, default: 'brain' } })
 const emit = defineEmits(['loaded'])
@@ -48,12 +48,7 @@ async function load() {
   page.value = await tryCall(() => itemData.pages.brain({ doctype: props.doctype, name: props.name }))
   emit('loaded', page.value)
 }
-function openSource(n) {
-  const s = (page.value.sources || []).find((x) => x.n === n)
-  if (!s) return
-  if (s.ref) openRef(s.ref)
-  else if (s.url) window.open(s.url, '_blank', 'noopener')
-}
+function openSource(n) { openSourceOf(page.value.sources, n) }
 async function send() {
   saving.value = true
   const res = await tryCall(() => itemData.pages.correct({ doctype: props.doctype, name: props.name, text: text.value }))

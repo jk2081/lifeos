@@ -89,6 +89,13 @@ export function openRef(ref, extra = {}) {
   const target = { query: { ...queryWith(r, [ref]), ...query } }
   return layers.length ? router.replace(target) : router.push(target)
 }
+// A cited source of a Brain page ([n]): its record opens in the Drawer, its web address in a new tab.
+export function openSource(sources, n) {
+  const s = (sources || []).find((x) => x.n === n)
+  if (!s) return
+  if (s.ref) openRef(s.ref)
+  else if (s.url) window.open(s.url, '_blank', 'noopener')
+}
 // The layer at the top changes for the next or previous row of its list (j and k): the layers under it stay.
 export function swapTop(ref) {
   const r = router.currentRoute.value

@@ -158,7 +158,7 @@ import PageHead from '@/components/PageHead.vue'
 import { libraryData } from '@/data/library'
 import { db, errorText, tryCall } from '@/lib/api'
 import { short } from '@/lib/dates'
-import { onRecordChanged, openRef } from '@/lib/pane'
+import { onRecordChanged, openRef, openSource as openSourceOf } from '@/lib/pane'
 import { ITEM_ICON, KIND_ICON, loadPins, pagePath, pin, pins, unpin } from '@/lib/pins'
 import { canWrite, store } from '@/lib/store'
 
@@ -195,12 +195,7 @@ async function opened() {
   await loadPins()
   if (res?.offer_pin) toast.info(`Pin ${page.value?.header.title || 'this page'}?`, { duration: 15000, action: { label: 'Pin it', onClick: () => togglePin() } })
 }
-function openSource(n) {
-  const s = (page.value.brief.sources || []).find((x) => x.n === n)
-  if (!s) return
-  if (s.ref) openRef(s.ref)
-  else if (s.url) window.open(s.url, '_blank', 'noopener')
-}
+function openSource(n) { openSourceOf(page.value.brief.sources, n) }
 
 async function togglePin() {
   const { doctype, name } = props
