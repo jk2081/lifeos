@@ -2252,6 +2252,33 @@ print(t.name)`).split('\n').pop()
       await row(plain).locator('[data-plate-star]').click() // the star comes off again
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
+    // issue 167: a Most active row opens the week with that person: the records it counted, by kind, and the header opens their page
+    await check('TODAY.99', `${width} px: Week › Overview: a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page`, async () => {
+      const who = `Tea I167 ${width} ${stamp}`
+      const out = bench(`p = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person"}).insert(ignore_permissions=True)
+names = []
+for i in range(9):
+    t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "I167 task %s ${stamp} ${width}" % i, "status": "Open"}).insert(ignore_permissions=True)
+    names.append(t.name)
+    for _ in range(2):  # a record linked twice counts once
+        frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Task", "from_name": t.name, "to_doctype": "Life Person", "to_name": p.name, "link_text": "x", "origin": "Brain"}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Sender Sighting", "from_name": "none", "to_doctype": "Life Person", "to_name": p.name, "link_text": "x", "origin": "Brain"}).insert(ignore_permissions=True)
+print(p.name + " " + " ".join(names))`).split('\n').pop().split(' ')
+      const [person, ...tasks] = out
+      made.push(...tasks)
+      await s.open('/life/today/week')
+      const r = pg.locator('[data-dash-panel][data-panel="active"] [data-dash-row]').filter({ hasText: who })
+      await r.waitFor({ timeout: 15000 })
+      must((await r.innerText()).includes('9 tasks'), 'the row does not say 9 tasks: ' + await r.innerText())
+      await r.click()
+      const pane = pg.locator('[data-pane]')
+      await pane.locator('[data-pane-title]', { hasText: `${who} · this week` }).waitFor({ timeout: 10000 })
+      await pane.locator('[data-kind-group="tasks"]').waitFor({ timeout: 10000 })
+      must((await pane.locator('[data-kind-group="tasks"] [data-list-row]').count()) === 9, 'the Tasks group does not hold the 9 tasks')
+      must((await pane.locator('[data-kind-group]').count()) === 1, 'a kind other than Tasks is listed')
+      must((await pane.locator('[data-pane-full]').getAttribute('href') || '').includes(person), 'the header does not open the person\'s page')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
   } finally {
     await s.ctx.close()
     bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)

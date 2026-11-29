@@ -1833,3 +1833,9 @@ DocTypes: 51 -> 44 (seven deleted: the journal page, check-in, check-in score, m
 - **The re-sort (item 6) is `lifeos.brain.asks.resort`, kept out of `patches.txt`** so migrate never runs it; it makes one Route question for each open Waiting task made from a capture and not handed off (guess: `for` when the title starts with the sender, else `copied`) and changes nothing until answered. Run: `bench --site <site> execute lifeos.brain.asks.resort`.
 - Phone and today checks that read Day's Needs you card now read Week's (`PHONE.14`) or the Due today card (`PHONE.16`).
 
+## Issue 167
+
+- **Most active counts distinct records of five kinds, once each.** `most_active` reads `Life Link` rows to people and companies made in the period, keeps only `Life Inbox Item`, `Life Task`, `Event`, `Life Note` and `Life Chat Log`, and counts each record once per person. A company also gets its people's records (by `Life Person.organisation`), each once. Sender sightings, proposals and every other doctype are never counted and there is no "items" catch-all. An archived or unreadable record is not counted.
+- **A "Captures" group besides Emails.** The issue names Emails, Tasks, Meetings, Notes and pages and Chats. A capture that is not an email (voice note, photo, upload…) has no home there, so the list has a sixth group, Captures, after Emails; the count line words it by `source_type` ("1 voice note").
+- **`active-with:<person>` is a list kind; the header link is `full_page` from the list.** `ListPane` shows `groups` (kind sections) when a list sends them and uses the list's own `full_page` for "Open full page". Events open as `event:<name>`.
+

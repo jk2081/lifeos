@@ -24,7 +24,7 @@ from lifeos.api.utils import names_map
 from lifeos.goals import areas, cycles, habits as habit_rules, readings, year_plan
 
 VIEWS = ("day", "week", "month", "year")
-LIST_KINDS = ("needs-you", "waiting", "waiting-overdue", "waiting-due", "rules", "filed-alone", "came-in", "done-day", "done-week", "done-month", "done-year", "active", "score",
+LIST_KINDS = ("needs-you", "waiting", "waiting-overdue", "waiting-due", "rules", "filed-alone", "came-in", "done-day", "done-week", "done-month", "done-year", "active", "active-with", "score",
 	"habits", "week-work", "cycle", "goals-due", "key-dates", "plate", "top-three", "goal-work", "waiting-on-me", "still-due")
 OPEN = ("Open", "Doing", "Waiting")
 MINE = ("Open", "Doing")  # the owner's own work: a task waiting on someone else is on the Waiting list
@@ -158,26 +158,82 @@ def tasks_done(space, start, end):
 	return int(q.run()[0][0] or 0)
 
 
-def most_active(space, start, end, limit=5):
-	"""The people and companies with the most links made in the period, each with what happened ("6 emails · 2 tasks"). One query for the links,
-	one for the kinds of the inbox items among them."""
+# What "most active" counts: the records the owner would recognise, once each. Never the Brain's own bookkeeping (sender sightings, proposals, actions, view states).
+ACTIVE_DOCTYPES = ("Life Inbox Item", "Life Task", "Event", "Life Note", "Life Chat Log")
+CAPTURE_WORD = {"Email": "email", "Email Digest": "email", "Voice Note": "voice note", "Journal Photo": "photo", "Upload": "upload", "Chat": "chat message", "Message": "message", "Web": "web clip",
+	"Phone": "phone note"}
+ACTIVE_GROUPS = ("emails", "captures", "tasks", "meetings", "notes", "chats")
+
+
+def _active_group(doctype, word):
+	return {"Life Task": "tasks", "Event": "meetings", "Life Note": "notes", "Life Chat Log": "chats"}.get(doctype) or ("emails" if word == "email" else "captures")
+
+
+def _active_labels():
+	return {"emails": _("Emails"), "captures": _("Captures"), "tasks": _("Tasks"), "meetings": _("Meetings"), "notes": _("Notes and pages"), "chats": _("Chats")}
+
+
+def _active_records(space, start, end):
+	"""{person: {(doctype, name): record}}: the records linked to each person or company in the period, of the kinds the owner knows, each once. A company also has the records of
+	its people. A record the owner cannot see, or has archived, is not here."""
 	lo, hi = _dt_range(start, end)
 	link = frappe.qb.DocType("Life Link")
 	rows = (frappe.qb.get_query("Life Link", fields=[link.to_name, link.from_doctype, link.from_name], ignore_permissions=False)
-		.where((link.space == space) & (link.to_doctype == "Life Person") & (link.creation >= lo) & (link.creation < hi)).limit(5000).run())
+		.where((link.space == space) & (link.to_doctype == "Life Person") & (link.from_doctype.isin(ACTIVE_DOCTYPES)) & (link.creation >= lo) & (link.creation < hi)).limit(5000).run())
 	if not rows:
-		return []
-	items = [r[2] for r in rows if r[1] == "Life Inbox Item"]
-	kinds = dict(frappe.get_list("Life Inbox Item", filters={"name": ("in", items or [""])}, fields=["name", "source_type"], as_list=True)) if items else {}
+		return {}
 	per = {}
 	for person, doctype, name in rows:
-		word = "tasks" if doctype == "Life Task" else "emails" if kinds.get(name) in ("Email", "Email Digest") else "notes" if doctype == "Life Note" else "items"
-		bucket = per.setdefault(person, {})
-		bucket[word] = bucket.get(word, 0) + 1
-	top = sorted(per.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))[:limit]
-	names = names_map("Life Person", [p for p, _w in top], "full_name")
-	return [{"person": p, "title": names.get(p) or p, "n": sum(w.values()), "what": " · ".join(f"{n} {word if n != 1 else word.rstrip('s')}" for word, n in sorted(w.items(), key=lambda kv: (-kv[1], kv[0])))}
-		for p, w in top]
+		per.setdefault(person, set()).add((doctype, name))
+	members = frappe.get_list("Life Person", filters={"space": space, "organisation": ("is", "set")}, fields=["name", "organisation"], as_list=True, limit=0)
+	for member, org in members:
+		if member in per:
+			per.setdefault(org, set()).update(per[member])
+	known = _active_known(set().union(*per.values()))
+	return {p: {k: known[k] for k in keys if k in known} for p, keys in per.items()}
+
+
+def _active_known(keys):
+	"""{(doctype, name): record} for the keys that exist, are visible and are not archived; each record has its group, word, title, when and the ref that opens it."""
+	by = {}
+	for doctype, name in keys:
+		by.setdefault(doctype, []).append(name)
+	out = {}
+	names = lambda dt: {"name": ("in", by.get(dt) or [""])}  # noqa: E731
+	if by.get("Life Inbox Item"):
+		for r in frappe.get_list("Life Inbox Item", filters={**names("Life Inbox Item"), "is_archived": 0}, fields=["name", "title", "source_type", "received_on", "is_sensitive"], limit=0):
+			word = CAPTURE_WORD.get(r.source_type) or "capture"
+			out[("Life Inbox Item", r.name)] = {"group": _active_group("Life Inbox Item", word), "word": word, "title": _masked(r.title, r.is_sensitive), "when": str(r.received_on), "ref": f"inbox:{r.name}"}
+	if by.get("Life Task"):
+		for r in frappe.get_list("Life Task", filters=names("Life Task"), fields=["name", "title", "creation", "status"], limit=0):
+			out[("Life Task", r.name)] = {"group": "tasks", "word": "task", "title": r.title, "when": str(r.creation), "ref": f"task:{r.name}", "done": r.status == "Done"}
+	if by.get("Event"):
+		for r in frappe.get_list("Event", filters=names("Event"), fields=["name", "subject", "starts_on"], limit=0):
+			out[("Event", r.name)] = {"group": "meetings", "word": "meeting", "title": r.subject, "when": str(r.starts_on), "ref": f"event:{r.name}"}
+	if by.get("Life Note"):
+		for r in frappe.get_list("Life Note", filters={**names("Life Note"), "is_archived": 0}, fields=["name", "title", "creation", "is_sensitive"], limit=0):
+			out[("Life Note", r.name)] = {"group": "notes", "word": "note", "title": _masked(r.title, r.is_sensitive), "when": str(r.creation), "ref": f"note:{r.name}"}
+	if by.get("Life Chat Log"):
+		for r in frappe.get_list("Life Chat Log", filters={**names("Life Chat Log"), "is_archived": 0}, fields=["name", "title", "date", "is_sensitive"], limit=0):
+			out[("Life Chat Log", r.name)] = {"group": "chats", "word": "chat", "title": _masked(r.title, r.is_sensitive), "when": str(r.date), "ref": f"chat:{r.name}"}
+	return out
+
+
+def most_active(space, start, end, limit=5):
+	"""The people and companies with the most records in the period, each with what happened ("1 email · 1 task · 2 meetings"): distinct emails, captures, tasks, meetings, notes and
+	chats linked to them (a company's include its people's), each counted once. Largest first; a person with nothing to count is left out."""
+	per = _active_records(space, start, end)
+	counted = {p: recs for p, recs in per.items() if recs}
+	top = sorted(counted.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:limit]
+	names = names_map("Life Person", [p for p, _r in top], "full_name")
+	out = []
+	for p, recs in top:
+		words = {}
+		for rec in recs.values():
+			words[rec["word"]] = words.get(rec["word"], 0) + 1
+		what = " · ".join(f"{n} {w if n == 1 else w + 's'}" for w, n in sorted(words.items(), key=lambda kv: (-kv[1], kv[0])))
+		out.append({"person": p, "title": names.get(p) or p, "n": len(recs), "what": what})
+	return out
 
 
 def habits_today(space, on):
@@ -391,7 +447,7 @@ def done_card(space, view, start, end):
 def active_panel(space, view, start, end):
 	people = most_active(space, start, end, 6)
 	title = {"week": _("Most active this week"), "month": _("Most active this month"), "year": _("Most active this year")}[view]
-	return panel("active", title, [row(p["title"], p["what"], f"person:{p['person']}") for p in people])
+	return panel("active", title, [row(p["title"], p["what"], f"list:active-with:{p['person']}") for p in people])
 
 
 def habits_card(space, on):
@@ -661,7 +717,7 @@ def list(kind: str, view: str = "week", date: str | None = None, space: str | No
 	now = getdate(today())
 	out = {"needs-you": lambda: _l_needs(space), "waiting": lambda: _l_waiting(space, "all"), "waiting-overdue": lambda: _l_waiting(space, "past"), "waiting-due": lambda: _l_waiting(space, "due"),
 		"rules": lambda: _l_rules(space, start, end), "filed-alone": lambda: _l_items(space, start, end, "filed"), "came-in": lambda: _l_items(space, start, end, None),
-		**{f"done-{p}": (lambda p=p: _l_done(space, *bounds(p, on))) for p in VIEWS}, "active": lambda: _l_active(space, start, end), "score": lambda: _l_score(space, start, view),
+		**{f"done-{p}": (lambda p=p: _l_done(space, *bounds(p, on))) for p in VIEWS}, "active": lambda: _l_active(space, start, end), "active-with": lambda: _l_active_with(space, arg, start, end, view), "score": lambda: _l_score(space, start, view),
 		"habits": lambda: _l_habits(space, on if view == "day" else now), "week-work": lambda: _l_week_work(space, getdate(arg or start)), "cycle": lambda: _l_cycle(arg),
 		"goals-due": lambda: _l_goals_due(space, start, end), "key-dates": lambda: _l_keys(space, start, end), "plate": lambda: _l_plate(space, on), "waiting-on-me": lambda: _l_asked(space), "still-due": lambda: _l_still_due(space, end), "top-three": lambda: _l_top(space, on), "goal-work": lambda: _l_goal_work(space, start, end)}[base]()
 	return {"kind": kind, "view": view, "start": str(start), "end": str(end), **out}
@@ -728,7 +784,20 @@ def _l_done(space, start, end):
 
 
 def _l_active(space, start, end):
-	return {"title": _("Most active"), "rows": [row(p["title"], p["what"], f"person:{p['person']}") for p in most_active(space, start, end, 20)]}
+	return {"title": _("Most active"), "rows": [row(p["title"], p["what"], f"list:active-with:{p['person']}") for p in most_active(space, start, end, 20)]}
+
+
+def _l_active_with(space, person, start, end, view):
+	"""The week with one person or company: what Most active counted for them, grouped by kind, newest first. The header opens their page."""
+	if not person or not frappe.db.exists("Life Person", {"name": person, "space": space}):
+		frappe.throw(_("There is no such person."), title=_("Unknown list"))
+	recs = [*_active_records(space, start, end).get(person, {}).values()]  # `list` is this module's whitelisted method
+	labels = _active_labels()
+	groups = [g for g in ACTIVE_GROUPS if any(r["group"] == g for r in recs)]
+	rows = [row(r["title"], f"{r['word']} · {r['when'][:16]}", r["ref"], group=g, done=r.get("done") or None) for g in groups for r in sorted((r for r in recs if r["group"] == g), key=lambda r: r["when"], reverse=True)[:LIST_MAX]]
+	period = {"day": _("today"), "week": _("this week"), "month": _("this month"), "year": _("this year")}[view]
+	title = frappe.db.get_value("Life Person", person, "full_name") or person
+	return {"title": f"{title} · {period}", "rows": rows, "groups": [{"key": g, "label": labels[g]} for g in groups], "full_page": f"/library/pages/Life Person/{person}"}
 
 
 def _l_score(space, start, view):

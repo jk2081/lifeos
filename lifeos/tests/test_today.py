@@ -334,6 +334,7 @@ class TestDashboard(LifeTestCase):
 		frappe.set_user("Administrator")
 		for dt in ("Life Proposal", "Life Inbox Item", "Life Rule", "Life Link", "Life Task", "Life Goal", "Life Cycle", "Life Habit", "Life Person"):
 			frappe.db.delete(dt, {"space": PRIVATE})
+		frappe.db.delete("Life Note", {"space": PRIVATE, "title": ("like", "i167 %")})
 		frappe.set_user(OWNER)
 
 	def capture(self, title, status="Done", hours=1, **kw):
@@ -393,6 +394,53 @@ class TestDashboard(LifeTestCase):
 		for view in ("week", "month", "year"):
 			rows = {p["key"]: p for p in dash.get(view, space=PRIVATE)["panels"]}["active"]["rows"]
 			self.assertEqual([(r["title"], r["sub"]) for r in rows], [("Ruchi", "3 tasks"), ("Ekta Jalan", "1 task")], view)
+
+	def _link(self, person, doctype, name):
+		self.make("Life Link", from_doctype=doctype, from_name=name, to_doctype="Life Person", to_name=person.name, link_text="x", origin="Brain")
+
+	def _person(self, name, kind="Person", **kw):
+		return self.make("Life Person", full_name=name, kind=kind, **kw)
+
+	def test_most_active_counts_real_records_once_each(self):  # issue 167
+		busy = self._person("I167 Busy")
+		steady = self._person("I167 Steady")
+		for i in range(9):
+			self._link(busy, "Life Sender Sighting", f"sighting-{i}")  # bookkeeping: never counted
+		self._link(busy, "Life Inbox Item", self.capture("i167 mail", status="Done").name)
+		mails = [self.capture(f"i167 steady mail {i}", status="Done") for i in range(2)]
+		for m in mails:
+			self._link(steady, "Life Inbox Item", m.name)
+		self._link(steady, "Life Inbox Item", mails[0].name)  # a record linked twice counts once
+		self._link(steady, "Life Task", self.make("Life Task", title="i167 steady task", status="Open").name)
+		rows = dash.most_active(PRIVATE, self.monday, add_days(self.monday, 6))
+		self.assertEqual([(r["title"], r["what"]) for r in rows], [("I167 Steady", "2 emails · 1 task"), ("I167 Busy", "1 email")])
+
+	def test_most_active_company_counts_its_peoples_records_once(self):  # issue 167
+		org = self._person("I167 Org", kind="Organisation")
+		a, b = self._person("I167 A", organisation=org.name), self._person("I167 B", organisation=org.name)
+		shared = self.capture("i167 shared", status="Done")
+		for p in (a, b, org):
+			self._link(p, "Life Inbox Item", shared.name)
+		self._link(a, "Life Task", self.make("Life Task", title="i167 a task", status="Open").name)
+		by = {r["title"]: r["what"] for r in dash.most_active(PRIVATE, self.monday, add_days(self.monday, 6), 10)}
+		self.assertEqual(by["I167 Org"], "1 email · 1 task")
+		self.assertEqual(by["I167 A"], "1 email · 1 task")
+		self.assertEqual(by["I167 B"], "1 email")
+
+	def test_active_with_lists_the_records_by_kind_and_nothing_internal(self):  # issue 167
+		person = self._person("I167 Pat")
+		mail = self.capture("i167 pat mail", status="Done")
+		task = self.make("Life Task", title="i167 pat task", status="Open")
+		note = self.make("Life Note", title="i167 pat note", content_md="x")
+		for dt, n in (("Life Inbox Item", mail.name), ("Life Task", task.name), ("Life Note", note.name), ("Life Sender Sighting", "none-1"), ("Life Proposal", "none-2")):
+			self._link(person, dt, n)
+		out = dash.list(f"active-with:{person.name}", "week", space=PRIVATE)
+		self.assertEqual(out["title"], "I167 Pat · this week")
+		self.assertEqual([g["key"] for g in out["groups"]], ["emails", "tasks", "notes"])
+		self.assertEqual([(r["group"], r["ref"]) for r in out["rows"]], [("emails", f"inbox:{mail.name}"), ("tasks", f"task:{task.name}"), ("notes", f"note:{note.name}")])
+		self.assertEqual(out["full_page"], f"/library/pages/Life Person/{person.name}")
+		full = dash.list("active", "week", space=PRIVATE)
+		self.assertEqual(full["rows"][0]["ref"], f"list:active-with:{person.name}")
 
 	def test_week_goals_has_its_cards_and_panels(self):  # acceptance 3
 		self.make("Life Task", title="i135 top", is_top_three=1, top_three_week=self.monday, status="Open", due_date=add_days(self.now, 2))
