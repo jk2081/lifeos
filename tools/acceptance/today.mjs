@@ -266,7 +266,8 @@ while d <= last:
     must(!(await banner.count()), 'Skip did not hide the banner')
     await pg.reload({ waitUntil: 'networkidle' })
     await settle()
-    must(!(await pg.locator('[data-rhythm-banner]').count()), 'the skipped banner came back on reload')
+    // only the skipped one: the reload is on the real day, which may have a rhythm of its own due (Plan your next 12 weeks on the test site's cycle)
+    must(!(await pg.locator('[data-rhythm-banner][data-banner="review"]').count()), 'the skipped banner came back on reload')
   })
   await s.ctx.close()
 }
