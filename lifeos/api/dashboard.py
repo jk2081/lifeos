@@ -16,6 +16,7 @@ from pypika.terms import Function
 from frappe.utils import add_days, cint, flt, getdate, today
 
 from lifeos import permissions
+from lifeos.tasks import stars
 from lifeos.api import brain as brain_api
 from lifeos.api import goals as goals_api
 from lifeos.api import rules as rules_api
@@ -24,10 +25,11 @@ from lifeos.goals import areas, cycles, habits as habit_rules, readings, year_pl
 
 VIEWS = ("day", "week", "month", "year")
 LIST_KINDS = ("needs-you", "waiting", "waiting-overdue", "waiting-due", "rules", "filed-alone", "came-in", "done-day", "done-week", "done-month", "done-year", "active", "score",
-	"habits", "week-work", "cycle", "goals-due", "key-dates", "plate", "top-three", "goal-work")
+	"habits", "week-work", "cycle", "goals-due", "key-dates", "plate", "top-three", "goal-work", "waiting-on-me", "still-due")
 OPEN = ("Open", "Doing", "Waiting")
 MINE = ("Open", "Doing")  # the owner's own work: a task waiting on someone else is on the Waiting list
 PANEL_ROWS = 6
+ASKED_AMBER_DAYS = 3  # a request to the owner turns amber after this many days
 LIST_MAX = 100
 
 
@@ -101,12 +103,6 @@ def waiting(space):
 		fn.Sum(case().when(t.check_by <= now, 1).else_(0)), fn.Sum(case().when(looks, 1).else_(0))], ignore_permissions=False)
 		.where((t.space == space) & (t.status == "Waiting") & (t.is_archived == 0))).run()[0]
 	return {"n": int(row[0] or 0), "past": int(row[1] or 0), "due": int(row[2] or 0), "looks_done": int(row[3] or 0)}
-
-
-def waiting_due_names(space, limit=3):
-	"""Whose waiting items have their check date today or past: their names, for Day's "Check today" card."""
-	rows = frappe.get_list("Life Task", filters={"space": space, "status": "Waiting", "is_archived": 0, "check_by": ("<=", getdate(today()))}, fields=["waiting_on"], order_by="check_by asc", limit=50)
-	return [*dict.fromkeys((r.waiting_on or _("Someone")).split(" (")[0] for r in rows)][:limit]
 
 
 def filed_alone(space, start, end):
@@ -312,17 +308,69 @@ def count_open(space, due_from=None, due_to=None):
 	return int(open_tasks(space, [fn.Count("*")], due_from, due_to).run()[0][0] or 0)
 
 
+def _first_name(name):
+	return (name or "").split(" (")[0]
+
+
+def asked_of_me(space):
+	"""The owner's open tasks that someone asked him for: [{name, title, asked_by, who, days}], the longest-waiting first."""
+	rows = frappe.get_list("Life Task", filters={"space": space, "status": ("in", MINE), "is_archived": 0, "asked_by": ("is", "set")},
+		fields=["name", "title", "asked_by", "asked_on", "creation"], limit=LIST_MAX * 5)
+	names = names_map("Life Person", [r.asked_by for r in rows], "full_name")
+	now = getdate(today())
+	out = [{"name": r.name, "title": r.title, "asked_by": r.asked_by, "who": names.get(r.asked_by) or _("Someone"), "days": max((now - getdate(r.asked_on or r.creation)).days, 0),
+		"on": str(getdate(r.asked_on or r.creation))} for r in rows]
+	return sorted(out, key=lambda r: (r["on"], r["name"]))
+
+
+def asked_card(space):
+	"""Waiting on me: open tasks someone asked the owner for; the oldest one, amber after three days."""
+	rows = asked_of_me(space)
+	sub = _("oldest {0} days · {1}").format(rows[0]["days"], _first_name(rows[0]["who"]).split(" ")[0]) if rows else None
+	return card("asked", _("Waiting on me"), len(rows), sub, "list:waiting-on-me" if rows else None, tone="warn" if rows and rows[0]["days"] > ASKED_AMBER_DAYS else None)
+
+
+def waiting_on_others_card(space):
+	w = waiting(space)
+	sub = _("{0} to check today").format(w["due"]) if w["due"] else (_("on someone else") if w["n"] else None)
+	return card("waiting", _("Waiting on others"), w["n"], sub, ("list:waiting-due" if w["due"] else "list:waiting") if w["n"] else None, tone="warn" if w["due"] else None)
+
+
 def plate_rows(space, on, limit=LIST_MAX):
-	"""Your plate: open tasks due `on` or overdue, a top-three task first (marked), then overdue before the rest, then in the order they were made."""
-	rows = open_tasks(space, ["name", "title", "due_date", "area", "is_top_three", "creation"], None, on).run()
-	rows = sorted(rows, key=lambda r: (not r[4], getdate(r[2]), r[5]))[:limit]
+	"""Your plate: open tasks due `on` or overdue. Starred first, then what someone waits on you for (the longest first), then a top-three task, then overdue before the rest, then in the order they were made."""
+	rows = open_tasks(space, ["name", "title", "due_date", "area", "is_top_three", "creation", "asked_by", "asked_on"], None, on).run()
+	starred = stars.starred([r[0] for r in rows])
+	askers = names_map("Life Person", [r[6] for r in rows if r[6]], "full_name")
+	now = getdate(today())
+	rows = sorted(rows, key=lambda r: (r[0] not in starred, not r[6], str(getdate(r[7] or r[5])) if r[6] else "", not r[4], getdate(r[2]), r[5]))[:limit]
 	names = names_map("Life Area", [r[3] for r in rows if r[3]], "area_name")
 	out = []
-	for name, title, due, area, top, _created in rows:
+	for name, title, due, area, top, created, asked_by, asked_on in rows:
 		late = getdate(due) < getdate(on)
 		sub = " · ".join(x for x in (_short(due) if late else None, names.get(area)) if x)
-		out.append(row(title, sub or None, f"task:{name}", tone="warn" if late else None, accent=bool(top), task=name, checkable=True))
+		mark = None
+		if asked_by:
+			days = max((now - getdate(asked_on or created)).days, 0)
+			mark = _("for {0} · {1}").format(askers.get(asked_by) or _("someone"), _("1 day") if days == 1 else _("{0} days").format(days))
+		out.append(row(title, sub or None, f"task:{name}", tone="warn" if late else None, accent=bool(top), task=name, checkable=True, starred=name in starred, mark=mark))
 	return out
+
+
+def check_rows(space, on):
+	"""The end of the plate: a waiting task whose check-by is today or past, as a check row ("Check on Prerna: ..."), and a starred waiting task every day, as a quiet row."""
+	rows = frappe.get_list("Life Task", filters={"space": space, "status": "Waiting", "is_archived": 0},
+		fields=["name", "title", "waiting_on", "check_by", "handed_off_on", "creation"], order_by="check_by asc, creation asc", limit=300)
+	starred = stars.starred([r.name for r in rows])
+	out, quiet = [], []
+	for r in rows:
+		asked = _short(r.handed_off_on or r.creation)
+		who = _first_name(r.waiting_on) or _("someone")
+		if r.check_by and getdate(r.check_by) <= getdate(on):
+			out.append(row(_("Check on {0}: {1}").format(who, r.title), _("You asked on {0} · they said by {1}").format(asked, _short(r.check_by)),
+				f"task:{r.name}", kind="check", task=r.name, starred=r.name in starred))
+		elif r.name in starred:
+			quiet.append(row(_("Waiting on {0}: {1}").format(who, r.title), _("asked {0}").format(asked), f"task:{r.name}", kind="waiting", task=r.name, starred=True))
+	return out + quiet
 
 
 def done_card(space, view, start, end):
@@ -337,7 +385,7 @@ def done_card(space, view, start, end):
 		still = count_open(space, None, end)
 		sub = (_("{0} still due") if view == "week" else _("{0} still open")).format(still)
 	label = {"week": _("Done this week"), "month": _("Done this month"), "year": _("Done this year"), "day": _("Done today")}[view]
-	return card("done", label, n, sub, f"list:done-{view}" if n else None)
+	return card("done", label, n, sub, f"list:done-{view}" if n else "list:still-due")  # always opens something: the done list, or the ones still due
 
 
 def active_panel(space, view, start, end):
@@ -438,12 +486,10 @@ def _day(space, on):
 	start, end = bounds("week", on)
 	due = count_open(space, None, on)
 	later = count_open(space, add_days(on, 1), end)
-	w = waiting(space)
-	check_sub = ", ".join(waiting_due_names(space)) if w["due"] else (_("{0} waiting, none due").format(w["n"]) if w["n"] else _("none waiting"))
 	cards = [card("due", _("Due today"), due, _("{0} more this week").format(later) if later else _("none later this week"), "list:plate" if due else None),
-		needs_card(space), card("check", _("Check today"), w["due"], check_sub, "list:waiting-due" if w["due"] else None), done_card(space, "day", on, on)]
+		asked_card(space), waiting_on_others_card(space), done_card(space, "week", start, end)]
 	rows = plate_rows(space, on)
-	return cards, [panel("plate", _("Your plate"), rows[:8], more=_more(rows, "list:plate", 8)), needs_panel(space)], None
+	return cards, [panel("plate", _("Your plate"), [*rows[:8], *check_rows(space, on)], more=_more(rows, "list:plate", 8)), needs_panel(space)], None
 
 
 def _week(space, on):
@@ -617,7 +663,7 @@ def list(kind: str, view: str = "week", date: str | None = None, space: str | No
 		"rules": lambda: _l_rules(space, start, end), "filed-alone": lambda: _l_items(space, start, end, "filed"), "came-in": lambda: _l_items(space, start, end, None),
 		**{f"done-{p}": (lambda p=p: _l_done(space, *bounds(p, on))) for p in VIEWS}, "active": lambda: _l_active(space, start, end), "score": lambda: _l_score(space, start, view),
 		"habits": lambda: _l_habits(space, on if view == "day" else now), "week-work": lambda: _l_week_work(space, getdate(arg or start)), "cycle": lambda: _l_cycle(arg),
-		"goals-due": lambda: _l_goals_due(space, start, end), "key-dates": lambda: _l_keys(space, start, end), "plate": lambda: _l_plate(space, on), "top-three": lambda: _l_top(space, on), "goal-work": lambda: _l_goal_work(space, start, end)}[base]()
+		"goals-due": lambda: _l_goals_due(space, start, end), "key-dates": lambda: _l_keys(space, start, end), "plate": lambda: _l_plate(space, on), "waiting-on-me": lambda: _l_asked(space), "still-due": lambda: _l_still_due(space, end), "top-three": lambda: _l_top(space, on), "goal-work": lambda: _l_goal_work(space, start, end)}[base]()
 	return {"kind": kind, "view": view, "start": str(start), "end": str(end), **out}
 
 
@@ -644,6 +690,17 @@ def _l_waiting(space, which):
 	rows = [row(r["title"], _("{0} · check by {1}").format(r["who"], _short(r["check_by"])) if r["check_by"] else r["who"], f"task:{r['name']}", tone="warn" if r["late"] and r["group"] != "looks_done" else None,
 		**{k: r[k] for k in ("who", "person", "check_by", "how", "group", "action", "note", "nudges", "late")}, task=r["name"]) for r in flat]
 	return {"title": title, "rows": rows, "grouped": which == "all", "group_order": [*handoff.GROUPS]}
+
+
+def _l_asked(space):
+	return {"title": _("Waiting on me"), "rows": [row(r["title"], _("for {0} · {1}").format(r["who"], _("1 day") if r["days"] == 1 else _("{0} days").format(r["days"])), f"task:{r['name']}", task=r["name"],
+		tone="warn" if r["days"] > ASKED_AMBER_DAYS else None) for r in asked_of_me(space)]}
+
+
+def _l_still_due(space, end):
+	"""What the Done card opens when nothing is done yet: the tasks still due by the end of the period."""
+	rows = open_tasks(space, ["name", "title", "due_date"], None, end).run()
+	return {"title": _("Still due"), "rows": [row(r[1], _short(r[2]), f"task:{r[0]}", task=r[0]) for r in sorted(rows, key=lambda r: (getdate(r[2]), r[0]))[:LIST_MAX]]}
 
 
 def _l_rules(space, start, end):

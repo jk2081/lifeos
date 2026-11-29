@@ -72,6 +72,10 @@
             <span v-else-if="r.takes_area" class="text-ink-gray-6">no area yet</span>
           </div>
           <div v-if="writable" class="flex flex-wrap items-center gap-2" data-row-actions>
+            <!-- issue 164: a request the Brain could not sort: the owner's answer makes the task or the link, and teaches the skill -->
+            <template v-if="r.kind === 'Route'">
+              <Button v-for="a in ROUTE_ANSWERS" :key="a.to" :label="a.label" :disabled="busy.has(r.proposal)" :data-route-answer="a.to" @click="answerRoute(r, a)" />
+            </template>
             <Button label="Change" icon-right="lucide-chevron-down" :disabled="busy.has(r.proposal)" :aria-expanded="changing === r.proposal" data-change @click="changing = changing === r.proposal ? null : r.proposal" />
           </div>
         </div>
@@ -207,6 +211,20 @@ async function decide(r, decision, area) {
     const payload = area ? { ...r.payload, area } : undefined
     await brainData.review.decide({ proposal: r.proposal, decision, payload })
     toast.success(decision === 'reject' ? `Not needed: “${r.title}”.` : `Filed “${r.title}”${area ? ` under ${areaLabel(area)}` : ''}.`)
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    busy.delete(r.proposal)
+  }
+  await load()
+}
+const ROUTE_ANSWERS = [{ to: 'for', label: 'For me', done: 'On your plate' }, { to: 'copied', label: 'Copied on', done: 'Kept as copied on' }, { to: 'waiting', label: 'Waiting on them', done: 'Waiting on them' }]
+async function answerRoute(r, a) {
+  if (busy.has(r.proposal)) return
+  busy.add(r.proposal)
+  try {
+    await brainData.brain.answer_route({ proposal: r.proposal, to: a.to })
+    toast.success(`${a.done}: “${r.title}”.`)
   } catch (e) {
     toast.error(errorText(e))
   } finally {

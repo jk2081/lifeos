@@ -1681,3 +1681,48 @@ for (const width of WIDTHS) {
     await s.ctx.close()
   }
 }
+
+// Issue 163: in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>".
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const org = `I163 Acme ${width} ${stamp}`
+  const who = `I163 Rita ${width} ${stamp}`
+  const clean = () => bench(`frappe.set_user("Administrator")
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "I163 % ${width} ${stamp}"]}, pluck="name", order_by="kind asc"): frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)`)
+  try {
+    await check('LIBRARY.60', `${width} px: Everything says "Organisation · 1 person" for an organisation and "Person · <organisation>" for a person who has one`, async () => {
+      bench(`o = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${org}", "kind": "Organisation"}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person", "organisation": o.name, "relation": "Supplier"}).insert(ignore_permissions=True)`)
+      await s.open(`/life/library?q=${encodeURIComponent(`${width} ${stamp}`)}`)
+      await pg.locator('[data-library-everything][data-loaded="1"]').waitFor({ timeout: 10000 })
+      const line = async (t) => (await pg.locator('[data-lib-row]').filter({ has: pg.locator('[data-lib-title]', { hasText: new RegExp(`^${t}$`) }) }).locator('[data-lib-line]').innerText()).trim()
+      const a = await line(org), b = await line(who)
+      must(a === 'Organisation · 1 person', `the organisation reads "${a}"`)
+      must(b === `Person · ${org} · Supplier`, `the person reads "${b}"`)
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+    await check('LIBRARY.61', `${width} px: a person's Mentions show the lines they were copied on, marked "copied"`, async () => {
+      bench(`if not frappe.db.exists("Life Person", {"space": "${SPACE}", "full_name": "${who}"}):
+    frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person"}).insert(ignore_permissions=True)`)
+      const out = bench(`item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "I164L mail ${width} ${stamp}", "source_type": "Email", "status": "Done", "raw_text": "x", "received_on": frappe.utils.now_datetime()}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Inbox Item", "from_name": item.name, "to_doctype": "Life Person", "to_name": frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${who}"}), "link_text": "${who}", "origin": "Brain", "copied": 1, "what": "I164L asks Reshma for the invoice"}).insert(ignore_permissions=True)
+print(frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${who}"}))`).split('\n').pop()
+      try {
+        await s.open('/life/library/people/' + out)
+        await pg.locator('[data-library-person][data-loaded="1"]').waitFor({ timeout: 10000 })
+        const m = pg.locator('[data-mention]', { hasText: 'I164L asks Reshma for the invoice' })
+        await m.waitFor({ timeout: 10000 })
+        must((await m.locator('[data-mention-title]').innerText()).includes('copied'), 'the line is not marked copied: ' + await m.innerText())
+        must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      } finally {
+        bench(`frappe.set_user("Administrator")
+frappe.db.delete("Life Link", {"what": "I164L asks Reshma for the invoice"})
+frappe.db.delete("Life Inbox Item", {"title": "I164L mail ${width} ${stamp}"})`)
+      }
+    })
+  } finally {
+    clean()
+    await s.ctx.close()
+  }
+}

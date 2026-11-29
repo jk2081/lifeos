@@ -404,8 +404,8 @@ frappe.db.set_value("Life Task", "${names[0]}", {"is_top_three": 1, "top_three_w
         must(await pg.locator('[data-open-band]').count() === 0, 'the Open band is gone from Today (issue 55)')
         must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
       })
-      await check('PHONE.14', `${width} px: the Needs you card shows the waiting count and opens them in the pane, over Today`, async () => {
-        await s.open('/life/today')
+      await check('PHONE.14', `${width} px: the Needs you card (Week) shows the waiting count and opens them in the pane, over Today`, async () => {
+        await s.open('/life/today/week')
         const card = pg.locator('[data-card="needs"]')
         await card.locator('[data-stat-value]').waitFor({ timeout: 10000 })
         const n = Number((await card.locator('[data-stat-value]').innerText()).replace(/\D/g, ''))
@@ -413,7 +413,7 @@ frappe.db.set_value("Life Task", "${names[0]}", {"is_top_three": 1, "top_three_w
         must(n === total, `the card says ${n}; Brain has ${total} waiting`)
         await card.locator('[data-stat-open]').click()
         await pg.locator('[data-list="needs-you"]').waitFor({ timeout: 10000 })
-        must(path(pg) === '/life/today', 'the card took the page away: ' + path(pg))
+        must(path(pg) === '/life/today/week', 'the card took the page away: ' + path(pg))
       })
       await check('PHONE.15', `${width} px: the switch moves to Week, Month and Year routes`, async () => {
         await s.open('/life/today')
@@ -426,10 +426,10 @@ frappe.db.set_value("Life Task", "${names[0]}", {"is_top_three": 1, "top_three_w
       })
       await check('PHONE.16', `${width} px: the layout matches the mockups (Overview: the cards, then the Your plate and Needs you panels${phone ? ' stacked' : ' side by side'}; Calendar: the ruler, then the timeline), with no sideways scroll`, async () => {
         await s.open('/life/today?mode=overview')
-        await pg.locator('[data-card="needs"]').waitFor({ timeout: 10000 })
+        await pg.locator('[data-card="due"]').waitFor({ timeout: 10000 })
         const box = async (sel) => (await pg.locator(sel).first().boundingBox())
-        const nu = await box('[data-card="needs"]'), top = await box('[data-panel="plate"]'), needs = await box('[data-panel="needs"]')
-        must(nu.y < top.y, 'Needs you is not above the panels')
+        const nu = await box('[data-card="due"]'), top = await box('[data-panel="plate"]'), needs = await box('[data-panel="needs"]')
+        must(nu.y < top.y, 'the cards are not above the panels')
         if (phone) must(needs.y > top.y && Math.abs(needs.x - top.x) < 4, 'the panels are not stacked')
         else must(needs.x > top.x + top.width - 4 && Math.abs(needs.y - top.y) < 4, 'the panels are not side by side')
         await noSideways(pg)

@@ -5,7 +5,7 @@ import { group } from '@/data/call'
 export const todayData = {
   session: group('session', ['boot', 'counts']),
   someday: group('someday', ['create', 'list']),
-  tasks: group('tasks', ['confirm_area', 'list', 'quick_add', 'reschedule_overdue', 'set_status', 'update']),
+  tasks: group('tasks', ['confirm_area', 'list', 'quick_add', 'reschedule_overdue', 'set_status', 'star', 'take_back', 'update']),
   calendar: group('calendar', ['add_important_date', 'week_plan', 'year_months', 'year_plan']),
   trash: group('trash', ['list', 'restore']),
   archive: group('archive', ['list', 'restore']),

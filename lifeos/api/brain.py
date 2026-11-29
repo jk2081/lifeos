@@ -20,7 +20,7 @@ from lifeos.skills import lessons
 MAX_ROWS = 7
 SECONDS_EACH = 20  # the guess at how long one decision takes: "about 2 minutes" for 7
 # the kind as a person says it: a Reading is "Read later" (the mockup's word)
-KIND_LABEL = {"Reading": "Read later", "New Subject": "New page", "Same Subject": "Same as?"}
+KIND_LABEL = {"Reading": "Read later", "New Subject": "New page", "Same Subject": "Same as?", "Route": "For you?"}
 
 
 def kind_label(kind):
@@ -116,6 +116,18 @@ def needs_you(space: str | None = None, limit: int = MAX_ROWS):
 		"contradictions": wiki_check.open_findings(space) if not permissions.is_agent() else [], "total": total, "waiting": waiting, "rows": rows, "minutes": minutes(len(rows)), "unfiled": _failed(space), "max_rows": limit,
 		"new_rules": rules.recent(space, days=1) if not permissions.is_agent() else []})
 	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def answer_route(proposal: str, to: str):
+	"""The owner's answer to a line the Brain could not sort (issue 164): `for` (on his plate, naming who asked), `copied` (a link, no task) or `waiting`.
+	It makes the matching record, closes the question and is kept as a correction of the skill, so the Brain learns."""
+	permissions.require_login()
+	if permissions.is_agent():
+		frappe.throw(_("Only you answer this."), frappe.PermissionError, title=_("People only"))
+	from lifeos.brain import asks
+
+	return asks.answer_route(proposal, to)
 
 
 def minutes(n):

@@ -1593,11 +1593,113 @@ def digest_answer(**extra):
 	summary = {"line": "9 emails, 26 Nov",
 		"to_act_on": [{"who": "Arijit Chatterjee (HDFC Bank)", "what": long, "source": "Email 1", "route": "plate"},
 			{"who": "Anindita Goswami", "what": "proposes a call on the audit; your CA is copied", "source": "Email 4", "route": "waiting", "waiting_on": "Rohan CA"},
-			{"who": "Ravi Singh", "what": "unclear what he needs on the notice", "source": "Email 5"}],
+			{"who": "Ravi Singh", "what": "unclear what he needs on the notice", "source": "Email 5", "route": "waiting", "waiting_on": "Ravi Singh"}],
 		"updates": [{"what": "Two trademark threads with Ravi Singh: renewal filed, objection window open", "source": "Email 6"}],
 		"reports": [{"title": "Tea price list", "source": "Email 7"}, {"title": "Ghatia lot selection", "source": "Email 8"}, {"title": "GST reconciliation", "source": "Email 9"}],
 		"sensitive": 1}
 	return {"content": [{"type": "text", "text": json.dumps({"transcript_md": "", "summary": summary, **extra})}], "stop_reason": "end_turn"}
+
+
+def four_routes_answer():
+	"""Issue 164: one line of each route, and one the model cannot tell."""
+	lines = [{"who": "Sarwan Rao", "what": "asks you to confirm the estimate and pay", "source": "Email 1", "route": "for", "asked_by": "Sarwan Rao"},
+		{"who": "Prerna David", "what": "to send the stock ageing review", "source": "Email 2", "route": "waiting", "waiting_on": "Prerna David"},
+		{"who": "Subhangee", "what": "asks Reshma to make the credit policy exhaustive", "source": "Email 3", "route": "copied", "names": ["Subhangee", "Reshma"]},
+		{"who": "Ravi Singh", "what": "wants payment confirmation on the notice", "source": "Email 4", "route": "ask"}]
+	return {"content": [{"type": "text", "text": json.dumps({"transcript_md": "", "summary": {"line": "4 emails", "to_act_on": lines}})}], "stop_reason": "end_turn"}
+
+
+class TestRoutes(SkillCase):
+	"""Issue 164: for, waiting, copied and ask."""
+
+	def setUp(self):
+		super().setUp()
+		self.people = {n: frappe.get_doc({"doctype": "Life Person", "space": PRIVATE, "full_name": n, "kind": "Person"}).insert() for n in ("Sarwan Rao", "Prerna David", "Subhangee", "Reshma", "Ravi Singh")}
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		for dt in ("Life Link", "Life Proposal", "Life Task", "Life Skill Correction"):
+			frappe.db.delete(dt, {"space": PRIVATE} if dt != "Life Skill Correction" else {"correction_type": "Route"})
+		frappe.db.delete("Life Person", {"space": PRIVATE, "full_name": ("in", list(self.people))})
+		super().tearDown()
+
+	def run_four(self):
+		item = self.capture("Four emails.\n" * 4, title="Four emails", source_type="Email Digest", sender="digest@gmail.example", received_on=f"{today()} 08:00:00")
+		self.script(four_routes_answer())
+		self.process(item)
+		return item
+
+	def test_for_makes_a_task_on_the_plate_that_names_who_asked(self):
+		item = self.run_four()
+		t = frappe.get_all("Life Task", filters={"inbox_item": item.name, "title": ("like", "Sarwan Rao%")}, fields=["status", "asked_by", "asked_on", "waiting_on", "due_date"])[0]
+		self.assertEqual((t.status, t.asked_by, str(t.asked_on), t.waiting_on), ("Open", self.people["Sarwan Rao"].name, today(), None))
+
+	def test_waiting_makes_a_waiting_task_on_the_person(self):
+		item = self.run_four()
+		t = frappe.get_all("Life Task", filters={"inbox_item": item.name, "title": ("like", "Prerna David%")}, fields=["status", "waiting_on_person", "asked_by"])[0]
+		self.assertEqual((t.status, t.waiting_on_person, t.asked_by), ("Waiting", self.people["Prerna David"].name, None))
+
+	def test_copied_makes_no_task_and_a_brain_link_to_each_person(self):
+		item = self.run_four()
+		self.assertFalse(frappe.db.exists("Life Task", {"inbox_item": item.name, "title": ("like", "Subhangee%")}))
+		links = frappe.get_all("Life Link", filters={"from_doctype": "Life Inbox Item", "from_name": item.name, "copied": 1}, fields=["to_name", "origin", "what"])
+		self.assertEqual({l.to_name for l in links}, {self.people["Subhangee"].name, self.people["Reshma"].name})
+		self.assertTrue(all(l.origin == "Brain" and l.what.startswith("asks Reshma") for l in links))
+
+	def test_ask_makes_one_decision_and_no_task_until_answered(self):
+		item = self.run_four()
+		props = frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route", "status": "Pending"}, fields=["name", "preview"])
+		self.assertEqual(len(props), 1)
+		self.assertIn("For you, or copied on?", props[0].preview)
+		self.assertFalse(frappe.db.exists("Life Task", {"inbox_item": item.name, "title": ("like", "Ravi Singh%")}))
+		row = [r for r in brain.needs_you(PRIVATE)["rows"] if r["proposal"] == props[0].name][0]
+		self.assertEqual((row["kind"], row["kind_label"]), ("Route", "For you?"))
+
+	def test_answering_for_me_makes_the_task_and_a_correction_of_the_skill(self):
+		item = self.run_four()
+		proposal = frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route"}, pluck="name")[0]
+		frappe.set_user(OWNER)
+		out = asks.answer_route(proposal, "for")
+		t = frappe.db.get_value("Life Task", out["task"], ["status", "asked_by", "title"], as_dict=True)
+		self.assertEqual((t.status, t.asked_by), ("Open", self.people["Ravi Singh"].name))
+		self.assertEqual(frappe.db.get_value("Life Proposal", proposal, "status"), "Accepted")
+		self.assertTrue(frappe.db.exists("Life Skill Correction", {"skill": "process-capture", "correction_type": "Route", "key": "route:for"}))
+		with self.assertRaises(frappe.ValidationError):
+			asks.answer_route(proposal, "for")
+
+	def test_answering_copied_on_and_waiting_on_them_make_the_matching_records(self):
+		item = self.run_four()
+		proposal = frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route"}, pluck="name")[0]
+		frappe.set_user(OWNER)
+		out = asks.answer_route(proposal, "copied")
+		self.assertEqual((out["task"], out["links"]), (None, 1))
+		self.assertTrue(frappe.db.exists("Life Link", {"from_name": item.name, "to_name": self.people["Ravi Singh"].name, "copied": 1}))
+		item2 = self.run_four()
+		proposal2 = [p for p in frappe.get_all("Life Proposal", filters={"inbox_item": item2.name, "kind": "Route"}, pluck="name")][0]
+		out = asks.answer_route(proposal2, "waiting")
+		self.assertEqual(frappe.db.get_value("Life Task", out["task"], ["status", "waiting_on_person"]), ("Waiting", self.people["Ravi Singh"].name))
+
+	def test_keep_on_the_question_takes_the_brains_guess(self):
+		item = self.run_four()
+		proposal = frappe.get_doc("Life Proposal", frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route"}, pluck="name")[0])
+		from lifeos.brain import proposals
+
+		self.assertEqual(proposals.apply("Route", json.loads(proposal.payload), item)[0], "Life Task")
+
+	def test_resort_asks_once_for_each_waiting_task_and_changes_nothing(self):
+		item = self.capture("Sarwan asks.", title="Sarwan asks", sender="Sarwan Rao <sarwan@x.example>")
+		t = self.make("Life Task", title="Sarwan Rao: estimate needs confirmation and payment", status="Waiting", waiting_on="Sarwan Rao", inbox_item=item.name, check_by=today())
+		handed = self.make("Life Task", title="handed", status="Waiting", waiting_on="Prerna David", inbox_item=item.name, handed_off_how="track")
+		self.assertEqual(asks.resort(PRIVATE), 1)
+		self.assertEqual(asks.resort(PRIVATE), 0)  # safe to run again
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, "status"), "Waiting")
+		self.assertEqual(frappe.db.get_value("Life Task", handed.name, "status"), "Waiting")
+		proposal = frappe.get_all("Life Proposal", filters={"kind": "Route", "inbox_item": item.name}, fields=["name", "payload"])[0]
+		self.assertEqual(json.loads(proposal.payload)["route"], "for")
+		frappe.set_user(OWNER)
+		out = asks.answer_route(proposal.name, "for")
+		self.assertEqual(out["task"], t.name)
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, ["status", "asked_by"]), ("Open", self.people["Sarwan Rao"].name))
 
 
 class TestSummaryLines(SkillCase):
@@ -1633,13 +1735,13 @@ class TestSummaryLines(SkillCase):
 		self.assertEqual(json.loads(item.summary_json)["sensitive"], 2)
 		self.assertIn("2 sensitive items", item.summary_md)
 
-	def test_asks_go_to_the_plate_or_the_waiting_pile_and_unsure_goes_to_the_pile(self):
+	def test_asks_go_to_the_plate_or_the_waiting_pile(self):
 		item = self.run_digest()
 		tasks = {t.title.split(":")[0]: t for t in frappe.get_all("Life Task", filters={"inbox_item": item.name}, fields=["*"])}
 		plate, pile, unsure = tasks["Arijit Chatterjee (HDFC Bank)"], tasks["Anindita Goswami"], tasks["Ravi Singh"]
 		self.assertEqual((plate.status, str(plate.due_date)), ("Open", today()))
 		self.assertEqual((pile.status, pile.waiting_on, str(pile.check_by)), ("Waiting", "Rohan CA", asks.next_review_date()))
-		self.assertEqual((unsure.status, str(unsure.check_by)), ("Waiting", asks.next_review_date()))
+		self.assertEqual((unsure.status, str(unsure.check_by)), ("Waiting", asks.next_review_date()))  # a line named waiting is waiting
 		self.assertGreater(getdate(asks.next_review_date()), getdate(today()))
 
 	def test_a_waiting_task_is_never_on_today_and_past_its_check_date_it_is_one_line(self):

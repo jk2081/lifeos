@@ -627,6 +627,22 @@ def _is_text(node):
 		isinstance(node, ast.BinOp) and _is_text(node.left))
 
 
+class TestRoutesOfCapture(LifeTestCase):
+	"""Issue 164: process-capture sorts a request four ways, or asks; waiting is no longer the default."""
+
+	def test_the_routes_are_the_four_kinds_and_ask_and_waiting_is_not_the_default(self):
+		text = store.instructions_of("process-capture")
+		self.assertNotIn("waiting is the default", text)
+		route = text[text.index("`route` is one of"):]
+		for kind in ("**plate**", "**for**", "**waiting**", "**copied**", "**ask**"):
+			self.assertIn(kind, route)
+		from lifeos.skills.schemas import SCHEMAS
+
+		line = SCHEMAS["capture-result"]["properties"]["summary"]["properties"]["to_act_on"]["items"]["properties"]
+		self.assertEqual(line["route"]["enum"], ["plate", "for", "waiting", "copied", "ask"])
+		self.assertIn("asked_by", line)
+
+
 class TestTidyBacklog(ReviewCase):
 	def test_one_skill_decides_for_old_inbox_items_and_reset(self):
 		"""Keep, park or drop comes from tidy-backlog for both; the old modules no longer decide."""

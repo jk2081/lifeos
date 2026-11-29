@@ -33,6 +33,8 @@
         <!-- issue 160: the tick before a task's title marks it Done, and un-ticks it back to To do -->
         <Checkbox v-if="meta.tick" class="mt-1.5 shrink-0" size="md" :model-value="meta.tick.done" :disabled="!meta.tick.writable"
           :aria-label="meta.tick.done ? 'Mark as to do' : 'Mark as done'" data-pane-tick @update:model-value="meta.tick.toggle" />
+        <Button v-if="meta.star" class="mt-0.5 shrink-0" :class="meta.star.on ? 'text-ink-amber-9 [&_svg]:fill-current' : 'text-ink-gray-6'" size="sm" variant="ghost" icon="lucide-star" :aria-pressed="meta.star.on"
+          :label="meta.star.on ? 'Remove the star' : 'Star this task'" :disabled="!meta.star.writable" data-pane-star @click="meta.star.toggle" />
         <Textarea v-if="editingTitle" v-model="titleDraft" class="min-w-0 flex-1 !text-lg-semibold" :rows="2" aria-label="Title" data-pane-title-input
           @keydown.enter.prevent="$event.target.blur()" @keydown.esc.prevent="cancelTitle" @blur="saveTitle" />
         <h2 v-else class="min-w-0 flex-1 break-words text-lg-semibold text-ink-gray-9" :class="meta.titleEdit?.writable && 'cursor-text rounded-4 hover:bg-surface-gray-2 focus-visible:focus-ring'"

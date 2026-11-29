@@ -1,9 +1,10 @@
 """The summary of a capture, as data, and what comes of its "To act on" lines (issue 118).
 
 The summarising skill answers in one shape (`SHAPE` below); `clean` keeps it tidy and drops anything sensitive, `render_md`
-writes the Markdown copy that search and the older screens read, and `route_lines` makes a task for each line the Brain found:
-on the owner's plate when only he can do it, in the waiting pile (status Waiting, a person, a check-by date) when someone else
-is on it or when it is not sure. The owner changes a line with `change`; moving a line between plate and pile twice for one
+writes the Markdown copy that search and the older screens read, and `route_lines` sorts each line the Brain found four ways (issue 164):
+`plate` (the owner's own to-do), `for` (someone asks him: a task on his plate that names who asked), `waiting` (he asked someone, or handed it
+off: a Waiting task on that person) and `copied` (between other people: no task, a Brain link from the email to each person and company in it).
+A line the Brain is unsure of is `ask`: one decision on Needs you (a Route proposal). The owner changes a line with `change`; moving a line between plate and pile twice for one
 sender makes a Route rule (issue 117's rules), so the Brain gets it right the next time. A reply that says it is done closes
 a waiting task: a close is a proposal ("Looks done") the owner confirms (`lifeos.tasks.handoff`). The Brain never sends anything.
 """
@@ -16,11 +17,12 @@ from frappe.utils import add_days, cint, getdate, now_datetime, today
 
 from lifeos import permissions
 from lifeos.brain import rules
-from lifeos.tasks import handoff
+from lifeos.tasks import handoff, stars
 
 WORDS = 20  # the most words in one line
 FACTS = 5
-ROUTES = ("plate", "waiting")
+ROUTES = ("plate", "for", "waiting", "copied", "ask")
+TASK_ROUTES = ("plate", "for", "waiting")
 MOVES = ("plate", "waiting", "calendar", "not_needed")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -50,6 +52,7 @@ def clean(summary) -> dict:
 			continue
 		out["to_act_on"].append({"who": _words(r.get("who"), 12), "what": _words(r.get("what")), "source": str(r.get("source") or "")[:500],
 			"route": r.get("route") if r.get("route") in ROUTES else None, "waiting_on": _words(r.get("waiting_on"), 8) or None,
+			"asked_by": _words(r.get("asked_by"), 8) or None, "names": [_words(n, 8) for n in (r.get("names") or [])[:8] if str(n or "").strip()],
 			"due": _date(r.get("due")), "check_by": _date(r.get("check_by"))})
 	for r in s.get("updates") or []:
 		if isinstance(r, dict) and (r.get("what") or "").strip() and not r.get("sensitive"):
@@ -123,7 +126,11 @@ def _default_route(item, line) -> str:
 	if rule:
 		rules.used(rule)
 		return rule.asks_to.lower()
-	return line.get("route") or "waiting"  # when unsure, the pile
+	return line.get("route") or "ask"  # when unsure, one decision on Needs you
+
+
+def _asked_on(item) -> str:
+	return str(getdate(item.get("received_on") or today()))
 
 
 def _make_task(item, line, route) -> str:
@@ -131,22 +138,152 @@ def _make_task(item, line, route) -> str:
 		"area": item.get("area"), "goal": item.get("goal"), "notes_md": _("From “{0}”.").format(item.title)}
 	if str(line.get("source") or "").startswith("http"):
 		values["source_url"] = line["source"][:140]
-	if route == "plate":
+	if route in ("plate", "for"):
 		values.update(status="Open", due_date=line.get("due") or today())
+		if route == "for":
+			asker = line.get("asked_by") or line.get("who")
+			values.update(asked_by=_person(asker), asked_on=_asked_on(item))
 	else:
 		who = line.get("waiting_on") or line.get("who") or _("someone")
 		values.update(status="Waiting", waiting_on=who, waiting_on_person=_person(who), check_by=line.get("check_by") or next_review_date(), due_date=line.get("due"))
 	return frappe.get_doc(values).insert(ignore_permissions=True).name  # system: the Brain files the asks of a capture on the owner's plate or in his waiting pile
 
 
+def _people_of(line) -> list:
+	"""The people and companies a copied line is about, as Life Person names, each once."""
+	found = []
+	names = line.get("names") or []
+	for who in [line.get("who"), line.get("waiting_on"), line.get("asked_by"), *([names] if isinstance(names, str) else names)]:
+		for part in re.split(r"\s*(?:\(|\)|,|;| and | & )\s*", who or ""):
+			name = _person(part.strip())
+			if name and name not in found:
+				found.append(name)
+	return found
+
+
+def _make_copied(item, line) -> int:
+	"""A copied line makes no task: a Brain link from the email to each person and company in it, with the one line `what`."""
+	from lifeos.library import subjects
+
+	made = 0
+	for dt, name in subjects._with_organisations([("Life Person", n) for n in _people_of(line)]):
+		subjects.link(item.space, "Life Inbox Item", item.name, dt, name, "Brain")
+		row = frappe.db.get_value("Life Link", {"from_doctype": "Life Inbox Item", "from_name": item.name, "to_doctype": dt, "to_name": name, "origin": ("in", ("Brain", "Owner"))}, "name")
+		if row:
+			frappe.db.set_value("Life Link", row, {"copied": 1, "what": _words(line.get("what"))[:140]}, update_modified=False)
+			made += 1
+	return made
+
+
+def _ask(item, line) -> str:
+	"""One decision on Needs you for a line the Brain is unsure of: for you, copied on, or waiting on them."""
+	who = line.get("who") or _("Someone")
+	guess = line.get("guess") if line.get("guess") in TASK_ROUTES + ("copied",) else "for"
+	payload = {k: v for k, v in {"who": line.get("who"), "what": line["what"], "source": line.get("source"), "waiting_on": line.get("waiting_on"), "asked_by": line.get("asked_by") or line.get("who"),
+		"names": ", ".join(line.get("names") or []) or None, "due": line.get("due"), "check_by": line.get("check_by"), "task": line.get("task"), "route": guess}.items() if v}
+	return frappe.get_doc({"doctype": "Life Proposal", "space": item.space, "inbox_item": item.name, "kind": "Route", "payload": frappe.as_json(payload),
+		"preview": _("{0}: {1}. For you, or copied on?").format(who, line["what"])[:140], "confidence": 0.5, "reason": _("The Brain could not tell who this is for")[:200],
+		"status": "Pending"}).insert(ignore_permissions=True).name  # system: the Brain asks; only the owner's answer makes the task
+
+
 def route_lines(item, summary: dict) -> dict:
-	"""Make a task for each To act on line that has none; the line keeps its task and where it went. Nothing needs a click."""
+	"""Sort each To act on line that is not yet sorted: a task (plate, for, waiting), links (copied) or one decision (ask). A line keeps where it went."""
 	for line in summary.get("to_act_on", []):
-		if line.get("task") and frappe.db.exists("Life Task", line["task"]):
+		if line.get("task") and frappe.db.exists("Life Task", line["task"]) or line.get("proposal") or line.get("linked"):
 			continue
 		line["route"] = _default_route(item, line)
-		line["task"] = _make_task(item, line, line["route"])
+		if line["route"] == "copied":
+			line["linked"] = _make_copied(item, line)
+		elif line["route"] == "ask":
+			line["proposal"] = _ask(item, line)
+		else:
+			line["task"] = _make_task(item, line, line["route"])
 	return summary
+
+
+def _carry_out(item, line, to) -> dict:
+	"""What a route makes for a line that was asked about: links (copied) or a task (for, waiting). A line that already has a Waiting task (the re-sort of
+	issue 164) changes that task: for puts it on the plate naming who asked, copied drops it and links the email, waiting leaves it."""
+	task = line.get("task") if line.get("task") and frappe.db.exists("Life Task", line["task"]) else None
+	if not task:
+		return {"route": to, "links": _make_copied(item, line), "task": None} if to == "copied" else {"route": to, "links": 0, "task": _make_task(item, line, to)}
+	doc = permissions.get_doc_checked("Life Task", task, "write")
+	if to == "for":
+		doc.update({"status": "Open", "waiting_on": None, "waiting_on_person": None, "check_by": None, "due_date": doc.due_date or today(),
+			"asked_by": _person(line.get("asked_by") or line.get("who")), "asked_on": _asked_on(item)})
+		doc.save()
+	elif to == "copied":
+		doc.status = "Dropped"
+		doc.save()
+		return {"route": to, "links": _make_copied(item, line), "task": None}
+	return {"route": to, "links": 0, "task": doc.name}
+
+
+def keep_route(item, payload: dict) -> tuple:
+	"""Keep on a Route question takes the Brain's guess (for you, unless it said otherwise)."""
+	route = payload.get("route") if payload.get("route") in ("for", "copied", "waiting") else "for"
+	out = _carry_out(item, payload, route)
+	return ("Life Task", out["task"]) if out["task"] else ("Life Inbox Item", item.name)
+
+
+def resort(space: str | None = None) -> int:
+	"""Issue 164's re-sort: each open task the Brain made from a capture and put in Waiting, which the owner did not hand off, becomes one question on Needs you
+	with the Brain's guess. It changes nothing itself. Safe to run again: a task already asked about is skipped. Returns the number of questions made."""
+	made = 0
+	asked = {json.loads(p or "{}").get("task") for p in frappe.get_all("Life Proposal", filters={"kind": "Route", "status": "Pending"}, pluck="payload", limit=0)}  # system: a one-off re-sort over every space
+	filters = {"status": "Waiting", "is_archived": 0, "inbox_item": ("is", "set"), "handed_off_how": ("in", ("", None))}
+	if space:
+		filters["space"] = space
+	for t in frappe.get_all("Life Task", filters=filters, fields=["name", "space", "title", "waiting_on", "inbox_item", "check_by"], limit=0):  # system: a one-off re-sort over every space
+		if t.name in asked or not frappe.db.exists("Life Inbox Item", t.inbox_item):
+			continue
+		item = frappe.get_doc("Life Inbox Item", t.inbox_item)
+		who, _sep, what = t.title.partition(": ")
+		line = {"who": who if what else t.waiting_on, "what": what or t.title, "waiting_on": t.waiting_on, "asked_by": who if what else None, "task": t.name, "check_by": str(t.check_by) if t.check_by else None}
+		sender = (item.get("sender") or "").lower()
+		line["guess"] = "for" if what and who.split(" (")[0].lower() in sender else "copied"
+		_ask(item, line)
+		made += 1
+	return made
+
+
+def answer_route(proposal: str, to: str) -> dict:
+	"""The owner's answer to an `ask` line: For me, Copied on or Waiting on them. It makes what that route makes, closes the decision and keeps the
+	answer as a correction of the skill, so the Brain learns."""
+	if to not in ("for", "copied", "waiting"):
+		frappe.throw(_("Choose For me, Copied on or Waiting on them."), title=_("Choice is not valid"))
+	doc = permissions.get_doc_checked("Life Proposal", proposal, "write")
+	if doc.kind != "Route" or doc.status != "Pending":
+		frappe.throw(_("This question is already answered."), title=_("Already answered"))
+	item = permissions.get_doc_checked("Life Inbox Item", doc.inbox_item, "write")
+	line = json.loads(doc.payload or "{}")
+	out = _carry_out(item, line, to)
+	summary = stored(item)
+	for l in (summary or {}).get("to_act_on", []):
+		if l.get("proposal") == doc.name:
+			l.update(route=to, task=out["task"], linked=out["links"] or None, moved=to, moved_on=str(now_datetime()))
+			_save(item.name, summary)
+	doc.update({"status": "Accepted", "decided_by": frappe.session.user, "decided_on": now_datetime()})
+	if out["task"]:
+		doc.update({"created_doctype": "Life Task", "created_name": out["task"]})
+	doc.flags.via_review = True  # the owner's own answer
+	doc.save()
+	_correct_route(item, line, to)
+	return out
+
+
+def _correct_route(item, line, to):
+	"""The owner's answer is a correction of process-capture, as a key date is of key-date."""
+	from lifeos.skills import lessons
+
+	skill = "process-capture"
+	if not frappe.db.exists("Life Skill", skill):
+		return
+	label = {"for": _("asked of the owner"), "copied": _("only copied to the owner, who needs to do nothing"), "waiting": _("something the owner is waiting on")}[to]
+	frappe.get_doc({"doctype": "Life Skill Correction", "skill": skill, "skill_version": frappe.db.get_value("Life Skill", skill, "version"), "space": item.space,
+		"correction_type": "Route", "key": f"route:{to}", "detail": _("The Brain was not sure about “{0}” from {1}; the owner said it is {2}.").format(line.get("what"), line.get("who") or _("someone"), label),
+		"capture_title": (item.title or "")[:140], "capture_excerpt": (line.get("what") or "")[:300]}).insert(ignore_permissions=True)  # system: skills are shared system records; the owner's answer is kept for them
+	lessons.ask_for_lesson(skill, item.space, f"route:{to}")
 
 
 def apply(item, raw) -> dict:
@@ -196,7 +333,7 @@ def change(item: str, index: int, to: str, waiting_on: str | None = None) -> dic
 			task.status = "Dropped"
 			task.save()
 		line["route"] = "not_needed"
-	if to in ROUTES and before in ROUTES and before != to:
+	if to in ("plate", "waiting") and before in TASK_ROUTES and before != to:
 		line.update(moved=to, moved_on=str(now_datetime()))
 		_save(doc.name, summary)
 		learn_route(doc, to)
@@ -237,12 +374,14 @@ def learn_route(item, to):
 
 # ---- the waiting pile ----
 def waiting_rows(space) -> list:
-	"""Open waiting tasks, grouped by person by the caller, oldest first, each with since, source and whether it is past its check-by."""
+	"""Open waiting tasks, starred first, then by check-by (no date last), each with who, when it was asked, source and whether it is past its check-by."""
 	rows = frappe.get_list("Life Task", filters={"space": space, "status": "Waiting", "is_archived": 0},
-		fields=["name", "title", "waiting_on", "waiting_on_person", "check_by", "creation", "inbox_item"], order_by="creation asc", limit=200)
+		fields=["name", "title", "waiting_on", "waiting_on_person", "check_by", "creation", "handed_off_on", "inbox_item"], order_by="creation asc", limit=200)
 	titles = {r.name: r.title for r in frappe.get_all("Life Inbox Item", filters={"name": ("in", [r.inbox_item for r in rows if r.inbox_item] or [""])}, fields=["name", "title"])}  # system: titles of items the tasks came from
+	starred = stars.starred([r.name for r in rows])
+	rows = sorted(rows, key=lambda r: (r.name not in starred, r.check_by is None, str(r.check_by or "")))
 	now = getdate(today())
-	return [{"name": r.name, "title": r.title, "who": r.waiting_on or _("Someone"), "since": str(r.creation)[:10], "from": titles.get(r.inbox_item),
+	return [{"name": r.name, "title": r.title, "who": r.waiting_on or _("Someone"), "since": str(r.handed_off_on or r.creation)[:10], "from": titles.get(r.inbox_item), "starred": r.name in starred,
 		"item": r.inbox_item, "check_by": str(r.check_by) if r.check_by else None, "past": bool(r.check_by and getdate(r.check_by) < now)} for r in rows]
 
 

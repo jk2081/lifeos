@@ -109,6 +109,7 @@ function tell() {
   emit('meta', { title: t.title, archived: !!t.is_archived, canRestore: canRestore.value, statusLine: statusLine(t),
     titleEdit: { writable: writable.value, save: (title) => save({ title }) },
     tick: { done: t.status === 'Done', writable: writable.value, toggle: tick },
+    star: { on: !!t.starred, writable: writable.value && !isAgent, toggle: star },
     menu: menu(),
     tabs: [{ value: 'details', label: 'Details' }, { value: 'notes', label: 'Notes' }, { value: 'links', label: 'Links', count: links.value.length, noun: 'linked records' }] })
 }
@@ -193,6 +194,15 @@ async function tick(on) {
   const before = task.value.status
   await setStatus(on ? 'Done' : 'Open')
   if (on) toast.success(`Done: ${task.value.title}`, { duration: UNDO_MS, action: { label: 'Undo', onClick: async () => { await setStatus(before); recordChanged('task:' + props.name) } } })
+}
+// the star is the person's own mark (Frappe's Like): starred tasks come first on the plate and in the Waiting list
+async function star() {
+  const on = !task.value.starred
+  if (await tryCall(() => itemData.tasks.star({ task: props.name, on }))) {
+    task.value = { ...task.value, starred: on }
+    tell()
+    recordChanged('task:' + props.name)
+  }
 }
 async function toSomeday() {
   if (await park('Life Task', props.name, task.value.title)) { rec.reload(); load(); emit('changed', task.value) }

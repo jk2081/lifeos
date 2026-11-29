@@ -17,7 +17,8 @@ from lifeos.life.doctype.life_person.life_person import split_aliases
 SUBJECTS = ("Life Person", "Life Area")
 SKILL = "link-subjects"
 BRAIN = "brain"  # the `agent` of a log row the Brain wrote on its own
-PUBLIC_DOMAINS = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com", "icloud.com", "rediffmail.com", "proton.me", "protonmail.com"}
+PUBLIC_DOMAINS = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com", "icloud.com", "rediffmail.com", "proton.me", "protonmail.com",
+	"yahoo.in", "rediff.com", "ymail.com", "aol.com", "msn.com", "me.com", "mac.com", "yahoo.co.uk", "outlook.in", "hotmail.co.in", "zoho.com"}
 KIND_OF = {"Life Inbox Item": "Capture", "Life Sender Sighting": "Email", "Life Task": "Task", "Life Note": "Note", "Event": "Meeting", "Life Chat Log": "Chat"}
 TIMELINE_CAP = 100
 
@@ -113,7 +114,7 @@ def _correction(space, from_dt, from_name, to_dt, to_name):
 def links_to(doctype: str, name: str) -> list:
 	"""The rows linking records to this subject (origin Brain or Owner), newest first."""
 	return frappe.get_all("Life Link", filters={"to_doctype": doctype, "to_name": name, "origin": ("in", ("Brain", "Owner"))},
-		fields=["name", "from_doctype", "from_name", "origin", "creation"], order_by="creation desc", limit=2000)
+		fields=["name", "from_doctype", "from_name", "origin", "creation", "copied", "what"], order_by="creation desc", limit=2000)
 
 
 def last_linked(doctype: str, name: str):
@@ -179,6 +180,8 @@ def timeline(doctype: str, name: str, limit: int = TIMELINE_CAP) -> tuple[list, 
 		e = entry(row.from_doctype, row.from_name)
 		if not e or (e["doctype"], e["name"]) in seen:
 			continue
+		if row.copied and row.what:  # the owner was only copied (issue 164): the line says what it was
+			e.update(copied=True, what=row.what)
 		seen.add((e["doctype"], e["name"]))
 		if e["doctype"] not in ("Life Sender Sighting",) and not frappe.has_permission(e["doctype"], "read", e["name"]):
 			continue
@@ -241,6 +244,53 @@ def find_by_name(space: str, name: str):
 
 # ---------------------------------------------------------------- making and merging subjects
 
+def domain_of(address: str | None) -> str | None:
+	"""The company domain of an address, or None when it has none or is a public one (gmail.com and the like)."""
+	address = (address or "").strip().lower()
+	domain = address.rsplit("@", 1)[1] if "@" in address else ""
+	return None if not domain or domain in PUBLIC_DOMAINS else domain
+
+
+def organisation_by_domain(space: str, address: str | None) -> str | None:
+	"""The one organisation of the space whose people write from the domain of `address`; None when none does, or when more than one does (nothing is guessed)."""
+	domain = domain_of(address)
+	if not domain:
+		return None
+	orgs = {r.organisation for r in frappe.get_all("Life Person", filters={"space": space, "kind": "Person", "organisation": ("is", "set"), "email": ("like", "%@" + domain)},
+		fields=["organisation", "email"], limit=0) if (r.email or "").strip().lower().endswith("@" + domain)}  # system: the Brain reads the space's own people
+	return orgs.pop() if len(orgs) == 1 else None
+
+
+def join_by_domain(space: str, person: str, log: bool = True) -> str | None:
+	"""A person with a company address and no organisation joins the organisation whose people write from that domain. Records it in Activity (with Undo)
+	unless `log` is off (the caller records it). Returns the organisation's name, or None."""
+	row = frappe.db.get_value("Life Person", person, ["kind", "email", "organisation", "full_name"], as_dict=True)
+	if not row or (row.kind or "Person") != "Person" or row.organisation or not row.email:
+		return None
+	org = organisation_by_domain(space, row.email)
+	if not org:
+		return None
+	frappe.db.set_value("Life Person", person, "organisation", org)
+	if log:
+		org_name = frappe.db.get_value("Life Person", org, "full_name")
+		title = _("{0} joined {1}, by the domain of their address").format(row.full_name, org_name)
+		frappe.get_doc({"doctype": "Life Agent Action", "space": space, "agent": BRAIN, "action": "subjects.join", "title": title[:200], "status": "Done", "asked_by": "agent",
+			"undo": json.dumps({"clear": [["Life Person", person, "organisation"]]}), "result": json.dumps({"line": title})[:900], "happened_on": now_datetime(), "delivered": 1}).insert(ignore_permissions=True)  # system: the Brain's own log of what it did, with its undo
+	return org
+
+
+def join_known_domains(space: str | None = None) -> list[str]:
+	"""Join every unlinked person of a company domain (or of one space) to their organisation. Returns the people who joined. Safe to run again."""
+	filters = {"kind": "Person", "organisation": ("is", "not set"), "email": ("is", "set")}
+	if space:
+		filters["space"] = space
+	joined = []
+	for p in frappe.get_all("Life Person", filters=filters, fields=["name", "space"], limit=0):  # system: a patch over every space
+		if join_by_domain(p.space, p.name):
+			joined.append(p.name)
+	return joined
+
+
 def make_person(space: str, name: str, kind: str = "Person", email: str | None = None, organisation: str | None = None, role: str | None = None) -> tuple[str, bool]:
 	"""A person or organisation by name: the one that is there, or a new one. Returns (name, made)."""
 	found = find_by_name(space, name)
@@ -249,10 +299,12 @@ def make_person(space: str, name: str, kind: str = "Person", email: str | None =
 			frappe.db.set_value("Life Person", found.name, "email", email)
 		if organisation and found.kind == "Person" and not found.organisation:
 			frappe.db.set_value("Life Person", found.name, "organisation", organisation)
+		join_by_domain(space, found.name)
 		return found.name, False
 	doc = frappe.get_doc({"doctype": "Life Person", "space": space, "full_name": " ".join(name.split())[:140], "kind": kind, "email": email or None,
 		"organisation": organisation if kind == "Person" else None, "role": role or None})
 	doc.insert(ignore_permissions=True)  # system: the Brain makes the page of someone who wrote to the owner
+	join_by_domain(space, doc.name, log=False)  # a new page goes with its Undo: no second row
 	return doc.name, True
 
 
@@ -375,6 +427,8 @@ def see_email(space: str, mail: dict, item: str | None = None) -> dict:
 	targets = [("Life Sender Sighting", sighting.name)] + ([("Life Inbox Item", item)] if item else [])
 	senders = [s for s in known if s[0] == "Life Person" and frappe.db.get_value("Life Person", s[1], "email") == address]
 	if known and senders:  # the sender is someone already there: nothing to decide
+		for s in senders:
+			join_by_domain(space, s[1])
 		for t in targets:
 			out["linked"] += link_all(space, *t, known)
 		_refresh(known)

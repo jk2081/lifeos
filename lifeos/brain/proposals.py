@@ -145,6 +145,14 @@ SCHEMA["Same Subject"] = {
 		"address": F("text"), "kind": F("select", options=["Person", "Organisation"])},
 	"example": {"name": "Shakambhari Foods", "same_as": "abc123"},
 }
+# issue 164: the Brain's question on a line it cannot sort: for you, copied on, or waiting on them (Keep takes its guess; the three buttons answer)
+SCHEMA["Route"] = {
+	"target": "Life Task", "filed": False,
+	"fields": {"what": F("text", True), "who": F("text"), "source": F("text"), "waiting_on": F("text"), "asked_by": F("text"), "names": F("text"), "due": F("date"), "check_by": F("date"),
+		"task": F("text", help="Set when the line already made a Waiting task: the answer changes that task instead of making one."),
+		"route": F("select", options=["for", "copied", "waiting"])},
+	"example": {"who": "Sarwan Rao", "what": "asks for payment confirmation", "route": "for"},
+}
 AREA_REQUIRED = ("Task", "Note", "Vault Document")
 # kinds stored straight away instead of waiting in the Inbox for review
 DIRECT = tuple(k for k, s in SCHEMA.items() if s.get("direct"))
@@ -413,6 +421,10 @@ def apply(kind, payload, item) -> tuple:
 		return "Life Goal", goal.name
 	elif kind == "Someday":
 		return _apply_someday(p, item)
+	elif kind == "Route":
+		from lifeos.brain import asks
+
+		return asks.keep_route(item, p)
 	elif kind in ("New Subject", "Same Subject"):
 		from lifeos.library import subjects
 
