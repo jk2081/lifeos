@@ -108,6 +108,21 @@ class TestChat(ChatCase):
 		self.assertEqual((res["error"], res["message"]["status"]), ("ai", "Error"))
 		self.assertNotIn("Flow Server is down", res["error_text"])
 
+	def test_a_chat_about_a_record_is_listed_for_it_and_on_its_links(self):
+		"""Issue 170: the chats whose scope is a record are the ones "earlier chats about this" counts, and they are on its Links."""
+		from lifeos.api import links
+
+		task = frappe.get_doc({"doctype": "Life Task", "space": PRIVATE, "title": "t170 task", "status": "Open"}).insert().name
+		scope = {"kind": "record", "label": "About: t170 task", "doctype": "Life Task", "name": task}
+		first = chat.send("t170 first", space=PRIVATE, scope=scope)["thread"]
+		second = chat.send("t170 second", space=PRIVATE, scope=scope)["thread"]
+		chat.send("t170 unrelated", space=PRIVATE)
+		about = {"space": PRIVATE, "about_doctype": "Life Task", "about_name": task}
+		self.assertEqual(sorted(r["name"] for r in chat.threads(**about)["rows"]), sorted([first, second]))
+		self.assertEqual([r["name"] for r in chat.threads(**about, exclude=second)["rows"]], [first])
+		listed = [r["name"] for r in links.backlinks("Life Task", task) if r["doctype"] == "Life Ask Thread"]
+		self.assertEqual(sorted(listed), sorted([first, second]))
+
 	def test_5_threads_are_private_listed_searched_and_deleted_with_their_session(self):
 		res = chat.send("t119hist first?", space=PRIVATE)
 		session = frappe.db.get_value("Life Ask Thread", res["thread"], "flow_session")

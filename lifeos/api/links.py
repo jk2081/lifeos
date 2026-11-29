@@ -50,6 +50,10 @@ def backlinks(doctype: str, name: str):
 	for dt, field, why in FIELD_TIES.get(doctype, []):
 		for n in frappe.get_list(dt, filters={field: name, "space": doc.space}, pluck="name", limit=50, order_by="creation desc"):
 			add(dt, n, why)
+	for r in frappe.get_all("Life Ask Thread", filters={"user": frappe.session.user, "scope_doctype": doctype, "scope_name": name}, fields=["name", "title"], order_by="creation desc", limit=20):  # system: the person's own chats about this record (#170)
+		if ("Life Ask Thread", r.name) not in seen:
+			seen.add(("Life Ask Thread", r.name))
+			out.append({"doctype": "Life Ask Thread", "name": r.name, "title": r.title or "Untitled chat", "kind": "Chat", "why": "a chat about this", "route": f"?open=ask:{r.name}"})
 	for field, why in (("inbox_item", "source"), ("goal", "goal"), ("carried_from", "carried from"), ("parent_note", "parent note")):
 		if doc.meta.has_field(field) and doc.get(field):
 			add(doc.meta.get_field(field).options, doc.get(field), why)

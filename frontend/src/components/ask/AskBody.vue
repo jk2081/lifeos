@@ -1,8 +1,8 @@
 <template>
   <header class="flex flex-none items-center gap-1 border-b border-outline-gray-1 px-4 py-3">
     <Button v-if="stack.length > 1" variant="ghost" icon-left="lucide-arrow-left" label="Back" data-pane-back @click="popLayer" />
-    <h2 class="min-w-0 flex-1 truncate text-lg-semibold text-ink-gray-9">{{ ask.view === 'history' ? 'History' : 'Chat' }}</h2>
-    <Button v-if="ask.view === 'chat'" variant="ghost" icon-left="lucide-history" label="History" data-ask-history-open @click="ask.view = 'history'" />
+    <h2 class="min-w-0 flex-1 truncate text-lg-semibold text-ink-gray-9">{{ ask.view === 'history' ? (ask.about ? 'Earlier chats about this' : 'History') : 'Chat' }}</h2>
+    <Button v-if="ask.view === 'chat'" variant="ghost" icon-left="lucide-history" label="History" data-ask-history-open @click="ask.about = null; ask.view = 'history'" />
     <Button v-else variant="ghost" icon-left="lucide-message-square" label="Back to chat" data-ask-history-close @click="ask.view = 'chat'" />
     <Button variant="ghost" icon="lucide-square-pen" label="New chat" tooltip="New chat" data-ask-new @click="newChat" />
     <Button v-if="!phone" variant="ghost" :label="drawer.wide ? 'Collapse' : 'Expand'" data-ask-expand @click="drawer.wide = !drawer.wide" />
@@ -21,7 +21,7 @@
 <script setup>
 import SectionHead from '@/components/ui/SectionHead.vue'
 // What the chat shows, on the laptop panel and the phone sheet: the header, then the conversation or History, then the message box.
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import AskThread from './AskThread.vue'
 import AskComposer from './AskComposer.vue'
@@ -34,9 +34,11 @@ defineProps({ phone: { type: Boolean, default: false } })
 const scroller = ref(null)
 const composer = ref(null)
 watch(() => ask.open, async (v) => { if (v) { await nextTick(); composer.value?.focus() } }, { immediate: true })
-// keep the newest text in view while it is written
-watch(() => [ask.messages.length, ask.messages[ask.messages.length - 1]?.text, ask.view], async () => {
-  await nextTick()
-  if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
-})
+// a conversation opens on its last message, whatever opened it, and the newest text stays in view while it is written (#170)
+function toBottom() {
+  const go = () => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight }
+  nextTick(() => { go(); requestAnimationFrame(go); setTimeout(go, 150) })
+}
+watch(() => [ask.thread, ask.messages, ask.messages.length, ask.messages[ask.messages.length - 1]?.text, ask.view], toBottom)
+onMounted(toBottom)
 </script>

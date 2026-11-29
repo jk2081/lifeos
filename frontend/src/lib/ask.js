@@ -24,6 +24,7 @@ export const ask = reactive({
   pageScope: null, // what the current screen offers
   draft: '',
   scopeChanged: false,
+  about: null, // History shows only the chats about this record: { doctype, name, label }, or null for all of them
   seq: 0, // bumped to send `draft` as soon as the panel opens
   view: 'chat', // 'chat' or 'history' (earlier conversations)
   files: [], // what the owner added to the next message: { file, name, size }
@@ -109,6 +110,7 @@ export function newChat() {
   ask.refusal = null
   ask.sentScope = ''
   ask.view = 'chat'
+  ask.about = null
   ask.scopeAuto = true
   syncScope()
 }
@@ -331,6 +333,8 @@ export function openCite(message, n) {
 
 /** The record pane's "Chat about this": the record and the records linked to it. */
 export function askAbout(doctype, name, title) {
+  newChat() // a question about a record is about that record: a new conversation, not the last one (#170)
+  ask.loaded = true
   startAsk('', { kind: 'record', label: `About: ${title || 'this record'}`, doctype, name })
 }
 

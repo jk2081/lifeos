@@ -22,7 +22,7 @@ import { store } from '@/lib/store'
 const rows = ref([])
 const q = ref('')
 async function load() {
-  try { rows.value = (await brainData.chat.threads({ space: store.space, q: q.value || undefined })).rows } catch (e) { rows.value = [] }
+  try { rows.value = (await brainData.chat.threads({ space: store.space, q: q.value || undefined, about_doctype: ask.about?.doctype, about_name: ask.about?.name })).rows } catch (e) { rows.value = [] }
 }
 const open = (name) => loadThread(name)
 function remove(t) {
