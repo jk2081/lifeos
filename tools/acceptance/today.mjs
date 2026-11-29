@@ -1643,7 +1643,8 @@ for (const width of WIDTHS) {
       for (const b of labels) must(b.l >= 0 && b.r <= vw, `"${b.t}" is clipped`)
       const dayNo = Number(today.slice(8))
       const days = await pg.locator('[data-ruler-days] [data-ruler-label]').allInnerTexts()
-      must(days.some((t) => t.startsWith(DAY_SHORT(today)) && t.endsWith(String(dayNo))), `today's label is not "Thu 26" style: ${days}`)
+      // issue 169: today's label is "Thu 26", or just "26" when the weekday does not fit beside its neighbours
+      must(days.some((t) => (t === String(dayNo) || t === `${DAY_SHORT(today)} ${dayNo}`)), `today's label is neither "Thu 26" nor "26": ${days}`)
       const months = await pg.locator('[data-ruler-months] [data-ruler-label]').allInnerTexts()
       if (phone) must(days.length === 1 && months.length === 1, `a phone labels ${days.length} days and ${months.length} months`)
       else must(days.length === 5 && months.length === 3, `the labels are ${days} and ${months}`)
