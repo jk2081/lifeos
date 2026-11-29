@@ -1679,7 +1679,7 @@ if ${withSummary ? 'True' : 'False'}:
   asks.apply(item, {"line": "9 emails, 26 Nov", "to_act_on": [
     {"who": "Arijit Chatterjee (HDFC Bank)", "what": "wants the signed KYC form by Friday", "source": "Email 1", "route": "plate"},
     {"who": "Anindita Goswami", "what": "proposes an audit call; your CA is copied", "source": "Email 4", "route": "waiting", "waiting_on": "Rohan CA"},
-    {"who": "Ravi Singh", "what": "unclear what he needs on the notice", "source": "Email 5"}],
+    {"who": "Ravi Singh", "what": "unclear what he needs on the notice", "source": "Email 5", "route": "waiting", "waiting_on": "Ravi Singh"}],
     "updates": [{"what": "Two trademark threads with Ravi Singh: renewal filed, objection open", "source": "Email 6"}],
     "reports": [{"title": "Tea price list", "source": "Email 7"}, {"title": "Ghatia lots", "source": "Email 8"}, {"title": "GST reconciliation", "source": "Email 9"}]})
 frappe.db.commit()
@@ -1735,9 +1735,9 @@ print(json.dumps({"item": item.name}))`).split('\n').pop())
       must((await n('act')) === 3 && (await n('updates')) === 1 && (await n('reports')) === 3, 'the counts are wrong')
       must((await pane.locator('[data-summary-line]').innerText()) === '9 emails, 26 Nov', 'the line on top is wrong')
       must((await pane.locator('[data-summary-reports]').innerText()).includes('Tea price list · Ghatia lots'), 'the reports are not one line')
-      const unsure = pane.locator('[data-summary-line-row="act"]').nth(2)
-      must((await unsure.locator('[data-line-where]').getAttribute('data-where')) === 'waiting', 'the unsure line is not in the waiting pile')
-      await unsure.locator('[data-line-change]').click()
+      const third = pane.locator('[data-summary-line-row="act"]').nth(2)
+      must((await third.locator('[data-line-where]').getAttribute('data-where')) === 'waiting', 'the third line is not in the waiting pile')
+      await third.locator('[data-line-change]').click()
       await pg.getByRole('menuitem', { name: 'Your plate' }).click()
       await pg.waitForFunction(() => document.querySelectorAll('[data-pane] [data-summary-line-row="act"]')[2]?.querySelector('[data-line-where]')?.getAttribute('data-where') === 'plate', null, { timeout: 10000 })
       const came = (await pane.locator('[data-pane-tabs] [role="tab"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
