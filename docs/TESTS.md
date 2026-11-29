@@ -50,6 +50,9 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
 | A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the Waiting on me and Waiting on others cards; a waiting task on Today from its check-by or when starred; Copied on in a person's Mentions | `test_brain.TestRoutes`, `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
+| Notes and pages are one kind: the patch (dry run, nothing lost, second run changes nothing), a page is Private until shared through Frappe's sharing, a shared page is read-only to the person it is shared with, your pages of a goal and a person, the old save names | `test_library.TestYourPages` | `LIBRARY.64`, `GOALS.85` |
+| A goal's People are worked out from tasks, hand-offs and filed emails, most involved first; a pin stands alone and un-pin removes it; a person's goals read the same links | `test_goals.TestGoalPeople` | `GOALS.85`, `LIBRARY.64` |
+| A sender linked to exactly one goal is a clue for the Brain; one in three goals gives none; the Brain never pins | `test_brain.TestGoalClue` | |
 | The Brain's page lives on its subject: the merge (dry run, links moved, note archived, second run changes nothing), the wiki pass and `wiki.get_page`/`update_page` on the one store, Correct this | `test_library.TestBrainPagesLiveOnSubjects` | `LIBRARY.62`, `LIBRARY.63`, `TODAY.107` |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
@@ -268,7 +271,7 @@ Unit tests: `test_capture.py`; `test_brain.py`; `test_gmail.py`; `test_agents.py
 - `BRAIN.68` a reason line on a Needs you row has no "Jai" and no "requested"
 - `BRAIN.54` the daily email digest is one Brain item of the real people's mail by inbox, each line with Open in Gmail and File it; File it makes the thread's own item
 
-### Goals (`tools/acceptance/goals.mjs`, 75 checks)
+### Goals (`tools/acceptance/goals.mjs`, 76 checks)
 
 By area, All tasks, No goal, Cycles and the 12 Week Year, the goal page and its edit form, focuses, horizons, Someday.
 
@@ -355,10 +358,11 @@ Unit tests: `test_goals.py`; `test_tasks.py` (All tasks, No goal, task filters a
 - `GOALS.80` with no 12 Week Year Goals opens on All open (This cycle is not offered, `?show=cycle` falls back), both goals show under their focuses, Career's chip says 1, and a focus with no goal is one line with + Annual goal
 - `GOALS.81` adding Career to a goal's also in from its layer lists it under Career marked also in (counted once), and opening it there opens the same goal
 - `GOALS.84` ⋯ › Drop removes a task from the Goals lists (there is no Archive on the card); it is still found in search and shows Dropped
+- `GOALS.85` a goal's Pages show the Brain's page and then your pages with their visibility chip, + New page opens a page filed under the goal and its area; People shows who is linked ("1 hand-off") and Pin someone adds one with ★, at 390 and 1440 px
 - `GOALS.83` Goals' place tabs show one line, at 390 and 1440 px in light and dark
 - `GOALS.82` Goals with an also-in goal and a focus with no goal fits at 390 and 1440 px in light and dark
 
-### Library (`tools/acceptance/library.mjs`, 54 checks)
+### Library (`tools/acceptance/library.mjs`, 55 checks)
 
 Everything, Notes, Documents, People, Chats, files, search and the graph, and the list screens' panes, filters and remembered views.
 
@@ -418,6 +422,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.60` in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>", at 390 and 1440 px
 - `LIBRARY.61` a person's Mentions show the lines they were copied on, marked "copied", at 390 and 1440 px
 - `LIBRARY.62` a person joined to their wiki page appears once in Everything; their pane says "Kept by the Brain" with source chips, offers no editor, and Correct this adds a note, at 390 and 1440 px
+- `LIBRARY.64` the Library has no Notes tab (Everything, Pages, People, Documents, Chats, Files); a page's visibility chip goes Private, Shared with a person, and back; a person's pane lists their goals ("1 hand-off") and your pages about them with + New page, at 390 and 1440 px
 - `LIBRARY.63` People: the Organisation filter shows only organisations with their count of people, a person's row shows their organisation, and the waiting, this-month and last-contact columns are there, at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways

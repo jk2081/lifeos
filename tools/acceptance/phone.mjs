@@ -103,7 +103,7 @@ for (const width of WIDTHS) {
     must(JSON.stringify(tabs) === JSON.stringify(['day', 'week', 'month', 'year']), `Today's tabs are ${tabs}`)
     await s.open('/life/library/notes')
     const lib = await pg.locator('[data-place-tabs] [data-tab]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab')))
-    must(JSON.stringify(lib) === JSON.stringify(['pages', 'all', 'notes', 'documents', 'people', 'chats', 'files']), `Library's tabs are ${lib}`)
+    must(JSON.stringify(lib) === JSON.stringify(['all', 'pages', 'people', 'documents', 'chats', 'files']), `Library's tabs are ${lib}`)
     if (!phone) {
       await s.open('/life/today/month')
       await pg.locator('body').click({ position: { x: 600, y: 10 } })
@@ -164,7 +164,7 @@ await check('PHONE.4', 'Keyboard: G then T, I, O or L opens a place; the older G
   const done = []
   for (const [key, want, q] of [['t', '/life/today'], ['i', '/life/brain'], ['p', '/life/today/week'], ['l', '/life/library'], ['k', '/life/goals/tasks'], ['o', '/life/goals'],
     ['y', '/life/goals/someday'], ['w', '/life/today/week'], ['m', '/life/today/month'], ['j', '/life/goals/cycles'], ['c', '/life/today/year'], ['e', '/life/settings', { tab: 'data' }],
-    ['n', '/life/library/notes'], ['u', '/life/brain/activity'], ['h', '/life/library/chats', { tab: 'chats' }], ['v', '/life/library/documents', { tab: 'documents', sensitive: '1' }],
+    ['n', '/life/library/pages'], ['u', '/life/brain/activity'], ['h', '/life/library/chats', { tab: 'chats' }], ['v', '/life/library/documents', { tab: 'documents', sensitive: '1' }],
     ['x', '/life/library/notes', { by: 'assistant' }], ['g', '/life/library/notes', { view: 'graph' }], ['r', '/life/library/archive'], ['b', '/life/brain/outbox'], ['d', '/life/review'],
     ['q', '/life/insights'], ['a', '/life/settings', { tab: 'areas' }], ['s', '/life/settings']]) {
     await owner.open(key === 't' ? '/life/brain' : '/life')
@@ -341,7 +341,7 @@ frappe.get_doc({"doctype": "Life Review", "space": "Shared", "user": "family@lif
       }
       await check('PHONE.11', `${width} px: tabs are routes: each tab has its own path, and reloading /life/goals/tasks lands on Goals > All tasks`, async () => {
         const TABS = { today: ['day', 'week', 'month', 'year'], brain: ['needs-you', 'activity', 'sources'], goals: ['by-area', 'tasks', 'no-goal', 'cycles'],
-          library: ['all', 'notes', 'documents', 'people', 'chats'] }
+          library: ['all', 'pages', 'people', 'documents', 'chats'] }
         const bad = []
         for (const [place, tabs] of Object.entries(TABS)) {
           for (const [i, t] of tabs.entries()) {

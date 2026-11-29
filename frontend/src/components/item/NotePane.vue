@@ -1,6 +1,7 @@
 <template>
   <template v-if="note">
     <template v-if="on('note')">
+      <PageVisibility v-if="note.collection !== 'Wiki'" :note="note" @changed="(r) => { note.visibility = r.visibility; note.shared_with = r.shared_with; recordChanged('note:' + note.name) }" />
       <NoteEditor :note="note" :readonly="!writable" @saved="(r) => $emit('changed', r)" />
       <div v-if="movable" class="flex flex-wrap gap-2"><Button size="sm" :icon-left="note.collection === 'Wiki' ? 'lucide-lock' : 'lucide-book-open'"
         :label="note.collection === 'Wiki' ? 'Keep in My notes' : 'Hand to the wiki'" data-move-collection @click="move" /></div>
@@ -25,6 +26,7 @@ import { computed, onMounted, ref } from 'vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import NoteEditor from '@/components/NoteEditor.vue'
+import PageVisibility from '@/components/PageVisibility.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { Button } from 'frappe-ui'
 import { dateTime, short } from '@/lib/dates'
@@ -67,11 +69,11 @@ onMounted(async () => {
     links.value = l
     const wiki = n.collection === 'Wiki'
     if (wiki) history.value = (await itemData.wiki.changes({ space: n.space, note: n.name, page_length: 100 })).changes
-    emit('meta', { title: n.title, kind: wiki ? 'Wiki page' : 'Note', fullPage: `/library/${n.name}`, archived: !!n.is_archived, canRestore: canRestore.value, sensitive: { doctype: 'Life Note', name: n.name, on: !!n.is_sensitive },
+    emit('meta', { title: n.title, kind: wiki ? 'Wiki page' : 'Page', fullPage: `/library/${n.name}`, archived: !!n.is_archived, canRestore: canRestore.value, sensitive: { doctype: 'Life Note', name: n.name, on: !!n.is_sensitive },
       tabs: wiki
         ? [{ value: 'note', label: 'Page' }, { value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' },
           { value: 'links', label: 'Related', count: l.length, noun: 'related records' }, { value: 'history', label: 'History', count: history.value.length, noun: 'changes' }]
-        : [{ value: 'note', label: 'Note' }, ...(n.sources.length ? [{ value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' }] : []), ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
+        : [{ value: 'note', label: 'Page' }, ...(n.sources.length ? [{ value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' }] : []), ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
           { value: 'links', label: 'Related', count: l.length, noun: 'related records' }] })
   } catch (e) {
     emit('missing')

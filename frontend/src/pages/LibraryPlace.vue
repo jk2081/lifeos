@@ -62,6 +62,6 @@ watch(() => route.query.tab, (t) => {
 }, { immediate: true })
 // the Timeline and the trash and archive are pages of the Library: each shows as a tab while it is open
 const PAGES = { timeline: 'Timeline', archive: 'Trash and archive' }
-provide('placeTabs', computed(() => ({ tabs: withPage(LIBRARY_TABS, current.value, PAGES), current: current.value, label: 'Library',
+provide('placeTabs', computed(() => ({ tabs: withPage(LIBRARY_TABS, current.value, PAGES), current: current.value === 'notes' ? 'pages' : current.value, label: 'Library',
   set: (v) => router.push(libraryPath(v)) })))
 </script>

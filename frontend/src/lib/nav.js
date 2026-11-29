@@ -14,8 +14,9 @@ export const SETTINGS = { label: 'Settings', to: '/settings', base: '/settings',
 export const TODAY_TABS = [{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]
 export const BRAIN_TABS = [{ value: 'needs-you', label: 'Needs you' }, { value: 'activity', label: 'Activity' }, { value: 'sources', label: 'Sources' }, { value: 'skills', label: 'Skills' }]
 export const GOALS_TABS = [{ value: 'by-area', label: 'By area' }, { value: 'tasks', label: 'All tasks' }, { value: 'no-goal', label: 'No goal' }, { value: 'cycles', label: 'Cycles' }]
-export const LIBRARY_TABS = [{ value: 'pages', label: 'Pages' }, { value: 'all', label: 'Everything' }, { value: 'notes', label: 'Notes' }, { value: 'documents', label: 'Documents' },
-  { value: 'people', label: 'People' }, { value: 'chats', label: 'Chats' }, { value: 'files', label: 'Files' }]
+// Notes and pages are one kind (issue 173): Pages. The notes tree, list and graph stay at /library/notes, shown under the Pages tab.
+export const LIBRARY_TABS = [{ value: 'all', label: 'Everything' }, { value: 'pages', label: 'Pages' }, { value: 'people', label: 'People' }, { value: 'documents', label: 'Documents' },
+  { value: 'chats', label: 'Chats' }, { value: 'files', label: 'Files' }]
 const tabPath = (base, tabs) => (tab) => (tab === tabs[0].value ? base : `${base}/${tab}`)
 export const todayPath = tabPath('/today', TODAY_TABS)
 export const brainPath = tabPath('/brain', BRAIN_TABS)
@@ -32,7 +33,7 @@ export const GO = [
   { label: 'Today: Year', to: '/today/year', key: 'c' }, { label: 'Settings: Data (Reset)', to: '/settings?tab=data', key: 'e' },
   { label: 'Goals: All tasks', to: '/goals/tasks', key: 'k' }, { label: 'Goals: Someday', to: '/goals/someday', key: 'y' },
   { label: 'Brain: Activity', to: '/brain/activity', key: 'u' }, { label: 'Brain: Outbox', to: '/brain/outbox', key: 'b' },
-  { label: 'Library: Notes', to: '/library/notes', key: 'n' }, { label: 'Library: Chats', to: '/library/chats', key: 'h' },
+  { label: 'Library: Pages', to: '/library/pages', key: 'n' }, { label: 'Library: Chats', to: '/library/chats', key: 'h' },
   { label: 'Library: Sensitive documents', to: '/library/documents?tab=documents&sensitive=1', key: 'v' },
   { label: "Library: The assistant's notes", to: '/library/notes?by=assistant', key: 'x' }, { label: 'Library: Graph', to: '/library/notes?view=graph', key: 'g' },
   { label: 'Library: Trash and archive', to: '/library/archive', key: 'r' }, { label: 'Insights', to: '/insights', key: 'q' },

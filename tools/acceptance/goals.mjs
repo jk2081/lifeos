@@ -2203,3 +2203,63 @@ print(t.name)`).split('\n').pop()
     bench(`frappe.delete_doc("Life Task", "${t}", force=1, ignore_permissions=True)`)
   }
 }
+
+// issue 173: a goal's Pages (the Brain's page, then yours, + New page) and People (worked out, with a pin)
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const T = `I173 ${stamp} ${width}`
+  const made = JSON.parse(bench(`import json
+sp = "${SPACE}"
+area = frappe.db.get_value("Life Area", {"space": sp, "is_life_area": 1, "is_archived": 0}, "name")
+g = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "${T} goal", "horizon": "Long term", "area": area, "brief_md": "Pricing is settled. The pilot starts in January.", "brief_on": frappe.utils.now_datetime()}).insert(ignore_permissions=True).name
+deven = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Deven", "kind": "Person"}).insert(ignore_permissions=True).name
+kartik = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Kartik", "kind": "Person"}).insert(ignore_permissions=True).name
+frappe.get_doc({"doctype": "Life Task", "space": sp, "title": "${T} hand-off", "goal": g, "area": area, "status": "Waiting", "waiting_on": "${T} Deven", "waiting_on_person": deven}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T} pricing notes", "goal": g, "area": area, "content_md": "Offer."}).insert(ignore_permissions=True)
+frappe.db.set_value("Life Note", {"title": "${T} pricing notes"}, "owner", "owner@lifeos.test")  # a page made here is Private to its owner
+print(json.dumps({"goal": g, "deven": deven, "kartik": kartik, "area": area}))`).split('\n').pop())
+  try {
+    await check('GOALS.85', `${width} px: a goal's Pages show the Brain's page and then your pages, + New page opens a page filed under the goal; People shows who is linked and Pin someone adds one with ★`, async () => {
+      const errors = []
+      pg.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+      await s.open(`/life/goals?open=goal:${made.goal}&ptab=pages`)
+      await pg.locator('[data-brain-page]').waitFor({ timeout: 15000 })
+      await pg.locator('[data-your-page]').first().waitFor({ timeout: 15000 })
+      const order = await pg.evaluate(() => { const b = document.querySelector('[data-brain-page]'), y = document.querySelector('[data-your-pages]'); return !!(b.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) })
+      must(order, 'the Brain page is not above Your pages')
+      must(await pg.locator('[data-your-page]').count() === 1, 'Your pages does not list the one page')
+      must((await pg.locator('[data-your-pages]').innerText()).includes('Private'), 'the page has no visibility chip')
+      const tabs = await pg.locator('[data-pane-tabs] [data-tab], [data-tab]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab')).filter(Boolean))
+      must(['pages', 'people', 'links'].every((t) => tabs.includes(t)), `the goal pane's tabs are ${tabs}`)
+      await pg.locator('[data-new-page]').click()
+      await pg.waitForFunction(() => /^note:/.test(new URL(location.href).searchParams.get('open') || ''), null, { timeout: 10000 })
+      const open = new URL(pg.url()).searchParams.get('open').slice(5)
+      const page = await s.api('library.get', { note: open })
+      must(page.goal === made.goal && page.area === made.area && page.visibility === 'Private', `the new page is filed under ${page.goal} / ${page.area} as ${page.visibility}`)
+      await s.open(`/life/goals?open=goal:${made.goal}&ptab=people`)
+      await pg.locator(`[data-goal-person][data-name="${made.deven}"]`).waitFor({ timeout: 15000 })
+      must((await pg.locator(`[data-goal-person][data-name="${made.deven}"]`).innerText()).includes('1 hand-off'), 'the line does not say 1 hand-off')
+      must(await pg.locator(`[data-goal-person][data-name="${made.kartik}"]`).count() === 0, 'someone with nothing linked is listed')
+      await pg.locator('[data-goal-pin-someone] button').click()
+      await pg.getByRole('menuitem', { name: `${T} Kartik` }).click()
+      const row = pg.locator(`[data-goal-person][data-name="${made.kartik}"]`)
+      await row.waitFor({ timeout: 10000 })
+      must((await row.innerText()).includes('★') && (await row.innerText()).includes('nothing linked yet'), 'the pinned person does not show ★ and nothing linked yet')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      must(!errors.length, 'script errors: ' + errors.join(' | '))
+    })
+  } finally {
+    await s.ctx.close()
+    bench(`frappe.set_user("Administrator")
+for n in frappe.get_all("Life Note", filters={"title": ["like", "${T}%"]}, pluck="name") + frappe.get_all("Life Note", filters={"title": "Untitled page", "goal": "${made.goal}"}, pluck="name"):
+    frappe.db.delete("Life Link", {"to_name": n})
+    frappe.delete_doc("Life Note", n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Task", filters={"title": ["like", "${T}%"]}, pluck="name"):
+    frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)
+frappe.db.delete("Life Link", {"from_doctype": "Life Goal", "from_name": "${made.goal}"})
+for n in ("${made.deven}", "${made.kartik}"):
+    frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)
+frappe.delete_doc("Life Goal", "${made.goal}", force=1, ignore_permissions=True)`)
+  }
+}

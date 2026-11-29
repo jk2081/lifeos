@@ -6,8 +6,6 @@
       :label="info?.goal.on_hold && d.goal.outcome === 'In Progress' ? 'On hold' : d.goal.outcome" />
       <span class="text-sm text-ink-gray-6">{{ headline }}</span>
       <Button v-if="writable && info && !info.goal.is_archived" class="ml-auto" size="sm" icon-left="lucide-pencil" label="Edit" data-pane-goal-edit @click="editOpen = true" /></div>
-    <!-- the Brain's page on this goal (issue 172); the Pages tab shows it from the next issue -->
-    <BrainPage doctype="Life Goal" :name="name" data-pane-goal-brain />
     <!-- Filed under: its main area, and the other places it is also in (issue 137), as on a task -->
     <div v-if="info" class="flex flex-wrap items-center gap-2 text-sm text-ink-gray-6" data-pane-filed>
       <span>Filed under</span>
@@ -72,6 +70,12 @@
         <div class="min-w-0 flex-1"><div class="break-words text-base-medium text-ink-gray-9">{{ h.cycle_title }}</div><div class="text-sm text-ink-gray-6">{{ h.cycle_status }}{{ h.result_note ? ' · ' + h.result_note : '' }}</div></div>
         <span class="w-10 text-right tabular-nums text-ink-gray-8">{{ Math.round(h.score) }}%</span><Badge :label="h.outcome" /></Row></Card>
     </section>
+    <!-- Pages: the Brain's page on top, then the pages you wrote under this goal (issue 173) -->
+    <template v-if="on('pages')">
+      <BrainPage doctype="Life Goal" :name="name" data-pane-goal-brain />
+      <PageList doctype="Life Goal" :name="name" :space="d.space" :area="d.goal.area" about="this goal" @count="(n) => setCount('pages', n)" />
+    </template>
+    <GoalPeople v-if="on('people')" :goal="name" :space="d.space" :writable="writable && !d.goal.is_archived" @count="(n) => setCount('people', n)" />
     <Backlinks v-if="on('links')" tab doctype="Life Goal" :name="d.goal.name" :items="links" :hide="GOAL_TABS" />
 
     <GoalEditDialog v-if="info && writable" v-model="editOpen" :goal="info.goal" :weekly-actions="d.goal.actions || []" :space="info.space" @saved="async () => { await load(); emit('changed') }" />
@@ -90,9 +94,11 @@
   </template>
 </template>
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { Badge, Button, Dialog, Progress, Select, TextInput, Textarea, toast } from 'frappe-ui'
 import BrainPage from '@/components/BrainPage.vue'
+import PageList from '@/components/PageList.vue'
+import GoalPeople from '@/components/goals/GoalPeople.vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import CountLink from '@/components/ui/CountLink.vue'
@@ -118,8 +124,8 @@ import { openRef } from '@/lib/pane'
 const OUTCOMES = ['Achieved', 'Partly Achieved', 'Not Achieved', 'Dropped']
 const props = defineProps({ name: String, type: String, tab: String })
 const emit = defineEmits(['meta', 'missing', 'changed', 'close'])
-// The pane's tabs: Actions (with the result note at the top), Tasks, History across cycles, Related. Annual and open goals
-// have no weekly actions and no cycles, so they have Tasks and Links only.
+// The pane's tabs: Actions (with the result note at the top), Tasks, History across cycles, Pages, People, Related. Annual and open goals
+// have no weekly actions and no cycles, so they have Tasks, Pages, People and Related.
 const route = useRoute()
 const planning = computed(() => route.query.review === '1' && !!activeReview.value && activeReview.value.kind === 'weekly')
 const focus = computed(() => String(route.query.focus || ''))
@@ -152,13 +158,24 @@ async function load() {
       ? [{ value: 'actions', label: 'Actions', count: g.actions.length, noun: 'actions' }, { value: 'tasks', label: 'Tasks', count: x.tasks.length, noun: 'tasks' },
           { value: 'history', label: 'History across cycles', count: x.history.length, noun: 'cycles' }]
       : [{ value: 'tasks', label: 'Tasks', count: x.tasks.length, noun: 'tasks' }]
-    emit('meta', { title: g.title, area: g.area, area_name: g.area_name, fullPage: `/goals/${g.name}`,
+    counts.pages = info.value?.tabs?.pages ?? 0
+    counts.people = info.value?.tabs?.people ?? 0
+    meta = { title: g.title, area: g.area, area_name: g.area_name, fullPage: `/goals/${g.name}`,
       sub: x.is_someday ? 'On the Someday list' : x.cycle ? `${g.actions.length} action${g.actions.length === 1 ? '' : 's'}` : x.horizon + ' goal',
       someday: canWrite() && g.outcome === 'In Progress' && !x.is_someday ? { doctype: 'Life Goal', name: g.name } : null,
-      tabs: [...tabs, { value: 'links', label: 'Related', count: links.value.length, noun: 'related records' }] })
+      tabs: [...tabs, { value: 'pages', label: 'Pages', count: counts.pages, noun: 'pages' }, { value: 'people', label: 'People', count: counts.people, noun: 'people' },
+        { value: 'links', label: 'Related', count: links.value.length, noun: 'related records' }] }
+    emit('meta', meta)
   } catch (e) {
     emit('missing')
   }
+}
+// the Pages and People tabs show their own counts as they load or change (a page made, someone pinned)
+const counts = reactive({ pages: 0, people: 0 })
+let meta = null
+function setCount(key, n) {
+  counts[key] = n
+  if (meta) emit('meta', { ...meta, tabs: meta.tabs.map((t) => (t.value === key ? { ...t, count: n } : t)) })
 }
 const servesOptions = computed(() => [{ label: 'None', value: '' },
   ...parentOptions({ name: props.name, horizon: info.value?.goal.horizon }),

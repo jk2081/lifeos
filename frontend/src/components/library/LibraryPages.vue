@@ -1,5 +1,5 @@
 <template>
-  <PageHead title="Library" sub="A page for every person, company and part, written by the Brain from what comes in." />
+  <PageHead title="Library" sub="A page for every person, company and part, kept by the Brain, and the pages you write yourself." />
   <div class="page-body flex max-w-6xl flex-col gap-4" data-library-pages :data-loaded="loaded ? 1 : 0">
     <div class="flex flex-wrap items-center gap-2" data-pages-filters>
       <div class="flex flex-wrap gap-1" role="group" aria-label="Kind" data-pages-kinds>
@@ -9,16 +9,17 @@
       <FormControl class="w-40 max-md:flex-1" type="select" :model-value="status" :options="statusOptions" aria-label="Status" data-pages-status
         @update:model-value="(v) => setQuery({ status: v || undefined, kind: v ? 'company' : kind || undefined })" />
       <TextInput v-model="q" class="w-full min-w-0 sm:w-64" type="search" placeholder="Search pages..." aria-label="Search pages" data-pages-search />
+      <Button v-if="writable" class="ml-auto" size="sm" variant="solid" icon-left="lucide-plus" label="New page" data-new-page @click="newPage" />
     </div>
 
     <Card v-if="rows.length" class="!p-0" data-pages-card>
       <ul class="flex flex-col">
         <Row as="li" bare v-for="r in rows" :key="r.doctype + r.name" class="hover:bg-surface-gray-1" data-pages-row :data-name="r.name" :data-kind="r.kind" :data-status="r.status || ''">
-          <RouterLink class="flex w-full min-w-0 items-start gap-3 px-4 py-3 focus-visible:focus-ring" :to="pagePath(r.doctype, r.name)">
+          <RouterLink class="flex w-full min-w-0 items-start gap-3 px-4 py-3 focus-visible:focus-ring" :to="pagePath(r.doctype, r.name)" @click="(e) => { if (r.kind === 'note') { e.preventDefault(); openRef('note:' + r.name) } }">
             <span :class="KIND_ICON[r.kind]" class="mt-0.5 size-5 flex-none text-ink-gray-7" aria-hidden="true" />
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2"><span class="break-words text-base-medium text-ink-gray-9" data-pages-title>{{ r.title }}</span>
-                <Badge size="sm" :label="LABEL[r.kind]" /><Badge v-if="r.status" theme="blue" size="sm" :label="r.status" data-pages-status-badge /></div>
+                <Badge size="sm" :label="LABEL[r.kind]" /><Badge v-if="r.visibility" size="sm" :label="r.visibility" data-page-visibility /><Badge v-if="r.status" theme="blue" size="sm" :label="r.status" data-pages-status-badge /></div>
               <div class="break-words text-sm text-ink-gray-6" data-pages-line>{{ r.path ? r.path + ' · ' : '' }}updated {{ ago(r.updated) }}<span v-if="r.new" data-pages-new> · {{ r.new }} new</span></div>
             </div>
           </RouterLink>
@@ -52,12 +53,16 @@ import { tryCall } from '@/lib/api'
 import { libraryData } from '@/data/library'
 import { canWrite, store } from '@/lib/store'
 import { KIND_ICON, pagePath } from '@/lib/pins'
-import { onRecordChanged } from '@/lib/pane'
+import { onRecordChanged, openRef } from '@/lib/pane'
 
+async function newPage() {
+  const res = await tryCall(() => libraryData.library.save({ space: store.space, title: 'Untitled page', content_md: '' }))
+  if (res) { await load(); openRef('note:' + res.name) }
+}
 const route = useRoute()
 const router = useRouter()
 const PAGE = 50
-const KINDS = [{ label: 'All', value: '' }, { label: 'Companies', value: 'company' }, { label: 'People', value: 'person' }, { label: 'Parts and projects', value: 'part' }, { label: 'Notes', value: 'note' }]
+const KINDS = [{ label: 'All', value: '' }, { label: 'Companies', value: 'company' }, { label: 'People', value: 'person' }, { label: 'Parts and projects', value: 'part' }, { label: 'Your pages', value: 'note' }]
 const LABEL = { company: 'Company', person: 'Person', part: 'Part', note: 'Page' }
 const data = ref(null)
 const rows = ref([])
