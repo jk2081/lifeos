@@ -1,16 +1,19 @@
 <template>
-  <div class="flex flex-col gap-4" data-summary>
+  <div ref="root" class="flex flex-col gap-4" data-summary>
     <template v-if="summary">
       <p class="text-base-medium text-ink-gray-9" data-summary-line>{{ summary.line }}</p>
 
       <section v-if="summary.to_act_on.length" class="flex flex-col gap-1.5" data-summary-group="act">
         <SectionHead>To act on · <span class="tabular-nums" data-group-count>{{ summary.to_act_on.length }}</span></SectionHead>
         <Card flush>
-          <Row bare v-for="(l, i) in summary.to_act_on" :key="i" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2.5" data-summary-line-row="act">
+          <Row bare v-for="(l, i) in summary.to_act_on" :key="i" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2.5" data-summary-line-row="act" :data-line="i + 1">
             <div class="min-w-0 flex-1 basis-60">
               <div class="break-words text-base text-ink-gray-9"><b v-if="l.who" class="font-semibold">{{ l.who }}</b> {{ l.what }}</div>
               <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-gray-6">
-                <Badge :theme="WHERE[l.route]?.theme || 'gray'" :label="where(l)" data-line-where :data-where="l.route" />
+                <a v-if="l.became?.ref" href="#" class="min-w-0 break-words text-ink-blue-8 hover:underline focus-visible:focus-ring" data-line-became :data-became="l.became.kind"
+                  @click.prevent="openRef(l.became.ref)">{{ became(l) }}</a>
+                <span v-else-if="l.became" class="min-w-0 break-words text-ink-gray-8" data-line-became :data-became="l.became.kind">{{ became(l) }}</span>
+                <Badge v-else :theme="WHERE[l.route]?.theme || 'gray'" :label="where(l)" data-line-where :data-where="l.route" />
                 <SourceLink :source="l.source" @original="emit('original')" />
               </div>
             </div>
@@ -61,7 +64,7 @@ import Row from '@/components/ui/Row.vue'
 import SectionHead from '@/components/ui/SectionHead.vue'
 // The summary of an inbox item as data you can scan (issue 118): one line on top, then To act on (each line with its Change), Updates and
 // Reports. A line that came from an email links to it. Older items, summarised as one paragraph, still show it.
-import { computed, h, ref } from 'vue'
+import { computed, h, nextTick, onMounted, ref } from 'vue'
 import { Badge, Button, Dialog, Dropdown, FormControl } from 'frappe-ui'
 import Card from '@/components/ui/Card.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -69,12 +72,20 @@ import Md from '@/components/Md.vue'
 import { itemData } from '@/data/item'
 import { tryCall } from '@/lib/api'
 import { safeUrl } from '@/lib/editor/livePreview'
+import { atNumber, land } from '@/lib/landing'
+import { openRef } from '@/lib/pane'
 
-const props = defineProps({ item: { type: Object, required: true }, writable: Boolean })
+const props = defineProps({ item: { type: Object, required: true }, writable: Boolean, at: { type: String, default: '' } })
 const emit = defineEmits(['original', 'changed'])
 const summary = computed(() => (props.item.summary ? { facts: [], ...props.item.summary } : null))
 const WHERE = { plate: { label: 'Your plate', theme: 'blue' }, waiting: { label: 'Waiting', theme: 'amber' }, calendar: { label: 'Calendar', theme: 'green' }, not_needed: { label: 'Not needed', theme: 'gray' } }
 const where = (l) => (l.route === 'waiting' && l.waiting_on ? `Waiting on ${l.waiting_on}` : WHERE[l.route]?.label || 'Waiting')
+
+// what a line became, with its link (issue 168): "→ task: …", "→ waiting on Subhangee: …", "→ calendar: …"
+const became = (l) => `→ ${l.became.kind === 'waiting' ? 'waiting' + (l.became.who ? ' on ' + l.became.who : '') : l.became.kind}: ${l.became.title}`
+// a layer opened at a line (`#line=3`, counted from 1) scrolls to it and tints it
+const root = ref(null)
+onMounted(() => { const n = atNumber(props.at, 'line'); if (n) nextTick(() => land(root.value?.querySelector(`[data-line="${n}"]`))) })
 
 // a source that is a link opens it; a source such as "Email 3" opens the original tab
 const SourceLink = {

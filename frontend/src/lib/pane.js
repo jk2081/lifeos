@@ -31,14 +31,16 @@ export const paneNav = reactive({ rows: [] })
 export function parseOpen(route) {
   const v = route.query.open
   if (!v) return null
-  const s = String(v)
-  const i = s.indexOf(':')
-  return i > 0 && TYPES[s.slice(0, i)] ? { type: s.slice(0, i), name: s.slice(i + 1), ref: s } : null
+  return parseRef(String(v))
 }
 export const current = computed(() => parseOpen(router.currentRoute.value))
+// A layer may say where in the record to land: `inbox:<item>#line=3` (the summary's third line) or `#email=6` (the digest's sixth email), issue 168.
+// `name` is the record, `at` what follows the #; `ref` keeps both, so a reload rebuilds the layer.
 function parseRef(s) {
   const i = s.indexOf(':')
-  return i > 0 && TYPES[s.slice(0, i)] ? { type: s.slice(0, i), name: s.slice(i + 1), ref: s } : null
+  if (!(i > 0 && TYPES[s.slice(0, i)])) return null
+  const [name, at = ''] = s.slice(i + 1).split('#')
+  return { type: s.slice(0, i), name, at, ref: s }
 }
 // the layers under the top one, bottom first
 export const underOf = (route) => String(route.query.under || '').split('|').filter(Boolean).map(parseRef).filter(Boolean).slice(-MAX_UNDER)

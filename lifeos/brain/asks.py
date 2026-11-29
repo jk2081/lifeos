@@ -323,7 +323,8 @@ def change(item: str, index: int, to: str, waiting_on: str | None = None) -> dic
 		line.update(route="waiting", waiting_on=who)
 	elif to == "calendar":
 		start = line.get("due") or add_days(today(), 1)
-		frappe.get_attr("lifeos.api.calendar.add_event")(space=doc.space, subject=(task.title if task else line["what"]), starts_on=f"{start} 09:00:00", all_day=1)
+		made = frappe.get_attr("lifeos.api.calendar.add_event")(space=doc.space, subject=(task.title if task else line["what"]), starts_on=f"{start} 09:00:00", all_day=1)
+		line["event"] = made.get("name")  # so the line can say "→ calendar: …" and open it (issue 168)
 		if task:
 			task.status = "Dropped"
 			task.save()
@@ -339,7 +340,54 @@ def change(item: str, index: int, to: str, waiting_on: str | None = None) -> dic
 		learn_route(doc, to)
 	else:
 		_save(doc.name, summary)
-	return {"summary": summary, "task": line.get("task")}
+	return {"summary": with_became(summary), "task": line.get("task")}
+
+
+# ---- what a line became, and where a task came from (issue 168) ----
+def with_became(summary):
+	"""The summary with, on each To act on line that made a task or an event, `became`: {kind: task|waiting|calendar, title, ref, who}. Never stored."""
+	if not summary:
+		return summary
+	out = {**summary, "to_act_on": [dict(l) for l in summary.get("to_act_on") or []]}
+	tasks = {r.name: r for r in frappe.get_all("Life Task", filters={"name": ("in", [l["task"] for l in out["to_act_on"] if l.get("task")] or [""])},  # system: titles of the tasks this item made
+		fields=["name", "title", "status", "waiting_on"])}
+	events = {r.name: r.subject for r in frappe.get_all("Event", filters={"name": ("in", [l["event"] for l in out["to_act_on"] if l.get("event")] or [""])}, fields=["name", "subject"])}  # system: titles of the events this item made
+	for l in out["to_act_on"]:
+		task = tasks.get(l.get("task"))
+		if l.get("route") == "calendar":
+			if l.get("event") in events:
+				l["became"] = {"kind": "calendar", "title": events[l["event"]], "ref": f"event:{l['event']}"}
+			elif not task:
+				l["became"] = {"kind": "calendar", "title": l["what"], "ref": None}
+		elif task and l.get("route") in TASK_ROUTES:
+			waiting = l["route"] == "waiting" or task.status == "Waiting"
+			l["became"] = {"kind": "waiting" if waiting else "task", "title": task.title, "ref": f"task:{task.name}", "who": (task.waiting_on or l.get("waiting_on")) if waiting else None}
+	return out
+
+
+def _sender_name(who) -> str:
+	""""Kunal Minotra (Rungamattee)" or "Kunal <kunal@x.com>" is Kunal Minotra."""
+	return re.split(r"\s*[(<]", str(who or "").strip(), 1)[0].strip()
+
+
+def task_source(task) -> dict | None:
+	"""Where a task made from an email or a digest line came from: whose email, which email of the digest, which line, and the digest's name.
+	It is read from the link the Brain already keeps: the line of the item's summary that names the task. A task made before this, or from another
+	kind of capture, answers with the item alone (`line` None) or nothing."""
+	if not task.get("inbox_item"):
+		return None
+	item = frappe.db.get_value("Life Inbox Item", task.inbox_item, ["name", "title", "source_type", "sender", "received_on", "summary_json"], as_dict=True)  # system: the item the task came from, which the caller may read the task of
+	if not item or item.source_type not in ("Email", "Email Digest"):
+		return None
+	digest = item.source_type == "Email Digest"
+	lines = (stored(item) or {}).get("to_act_on") or []
+	n = next((i for i, l in enumerate(lines) if l.get("task") == task.name), None)
+	line = lines[n] if n is not None else {}
+	m = re.search(r"\d+", line.get("source") or "")
+	who = _sender_name(line.get("who")) or (_sender_name(item.sender) if not digest else "")
+	name = re.sub(r"\s*(email\s+)?digest\s*$", "", item.title or "", flags=re.I).strip()
+	return {"item": item.name, "kind": "digest" if digest else "email", "who": who, "line": n + 1 if n is not None else None, "email": cint(m.group(0)) if m and digest else None,
+		"digest": f"{name} digest" if name else _("the digest"), "date": str(item.received_on)[:10] if item.received_on else None}
 
 
 def _moves(space, sender, to, since=None) -> int:

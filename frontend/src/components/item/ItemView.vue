@@ -55,7 +55,7 @@
     <Alert v-if="meta.archived" title="This record is archived. It is shown read-only."
       :primary-action="meta.canRestore ? { label: 'Restore', onClick: () => restore() } : undefined" />
     <Card v-if="missing"><EmptyState line="This record was not found. It may be in another space, or it was removed." /></Card>
-    <component :is="VIEW[cur.type]" v-else :key="cur.ref + ':' + stamp" :name="cur.name" :type="cur.type" :tab="tabs.length ? ptab.current.value : undefined" @meta="gotMeta" @missing="missing = true"
+    <component :is="VIEW[cur.type]" v-else :key="cur.ref + ':' + stamp" :name="cur.name" :at="cur.at" :type="cur.type" :tab="tabs.length ? ptab.current.value : undefined" @meta="gotMeta" @missing="missing = true"
       @changed="changed()" @close="closePane" />
   </div>
     </div>
@@ -121,7 +121,7 @@ let opener = null
 const tabs = computed(() => (missing.value ? [] : meta.value.tabs || []))
 // the header's buttons: small beside a desktop pane's title, full size (40 px) to tap on a phone
 const btnSize = computed(() => (phone.value ? 'md' : 'sm'))
-const ptab = useUrlTab('ptab', tabs, { replace: true, fallback: () => (route.query.focus === 'pending' ? 'decisions' : null) }) // a link to the pending proposals opens on Decisions
+const ptab = useUrlTab('ptab', tabs, { replace: true, fallback: () => (route.query.focus === 'pending' ? 'decisions' : cur.value?.at?.startsWith('email=') ? 'emails' : null) }) // a link to the pending proposals opens on Decisions; one to an email of a digest, on Emails
 // "Ask about this": the record and the records linked to it are the question's scope
 const ASKABLE = { task: 'Life Task', note: 'Life Note', goal: 'Life Goal', chat: 'Life Chat Log', source: 'Life Inbox Item',
   inbox: 'Life Inbox Item', vault: 'Life Vault Document' }

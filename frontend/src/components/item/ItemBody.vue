@@ -4,14 +4,14 @@
       <Alert v-if="item.status === 'Failed'" theme="red" title="Processing failed." :description="item.error" />
       <Alert v-else-if="item.status === 'New' || item.status === 'Processing'" :title="item.status === 'New' ? 'Waiting for the Brain.' : 'The Brain is reading this.'"
         description="Its summary and proposals show here when it is done." />
-      <SummaryView :item="item" :writable="writable" @original="emit('tab', originalKey(item))" @changed="emit('reload')" />
+      <SummaryView :item="item" :writable="writable" :at="at" @original="emit('tab', originalKey(item))" @changed="emit('reload')" />
     </div>
 
     <div v-else-if="tab === originalKey(item)" class="flex flex-col gap-4" data-review-original>
       <p v-if="item.instruction" class="text-base text-ink-gray-8" data-item-instruction><span class="text-ink-gray-6">Your instruction:</span> “{{ item.instruction }}”</p>
       <div v-if="item.job_id && item.files.length" class="text-sm-medium text-ink-gray-7" data-review-outputs>Outputs</div>
       <FileView v-for="f in item.files" :key="f.file_url" :file="f" :preview="item.files.length === 1 ? item.preview_image : ''" />
-      <Card v-if="item.raw_text" data-item-text><DigestView v-if="item.source_type === 'Email Digest'" :text="item.raw_text" /><Md v-else :text="item.raw_text" /></Card>
+      <Card v-if="item.raw_text" data-item-text><DigestView v-if="item.source_type === 'Email Digest'" :text="item.raw_text" :at="at" /><Md v-else :text="item.raw_text" /></Card>
       <div v-if="safeLink"><Button icon-left="lucide-external-link" :label="/mail\.google\.com/.test(safeLink) ? 'Open in Gmail' : 'Open the original'" @click="openLink" /></div>
       <div v-if="item.job_id" class="flex flex-col gap-4" data-review-inputs>
         <div class="text-sm-medium text-ink-gray-7">Made from</div>
@@ -81,7 +81,7 @@ import { originalKey } from '@/lib/itemTabs'
 import { openRoute } from '@/lib/pane'
 import { safeUrl } from '@/lib/editor/livePreview'
 
-const props = defineProps({ item: { type: Object, required: true }, tab: { type: String, default: 'summary' }, writable: Boolean, reloadKey: { type: Number, default: 0 } })
+const props = defineProps({ item: { type: Object, required: true }, tab: { type: String, default: 'summary' }, writable: Boolean, reloadKey: { type: Number, default: 0 }, at: { type: String, default: '' } })
 const emit = defineEmits(['tab', 'reload', 'decided'])
 const showTranscript = ref(props.item.source_type === 'Voice Note' && !!props.item.transcript_md)
 const rejected = computed(() => props.item.proposals.filter((p) => p.status === 'Rejected').length)

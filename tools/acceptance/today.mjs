@@ -2279,6 +2279,43 @@ print(p.name + " " + " ".join(names))`).split('\n').pop().split(' ')
       must((await pane.locator('[data-pane-full]').getAttribute('href') || '').includes(person), 'the header does not open the person\'s page')
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
+    // issue 168: a task made from a digest line names the sender's email and the digest, and the links land on the email and on the line
+    await check('TODAY.100', `${width} px: a task from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email, the digest link opens the digest on that line, tinted, and Back returns to the task`, async () => {
+      const out = JSON.parse(bench(`import json
+frappe.set_user("Administrator")
+from lifeos.brain import asks
+raw = "\\n".join(f"- Email {n}: a message from someone about thing {n}" for n in range(1, 10))
+item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "Rungamattee I168 ${width} ${stamp} email digest", "source_type": "Email Digest", "status": "Done",
+  "raw_text": "## Mail\\n" + raw, "received_on": frappe.utils.now_datetime(), "sender": "d168-${width}-${stamp}@x.example"}).insert(ignore_permissions=True)
+s = asks.apply(item, {"line": "9 emails", "to_act_on": [
+  {"who": "Arijit Chatterjee", "what": "sends the KYC form", "source": "Email 2", "route": "plate"},
+  {"who": "Kunal Minotra (Rungamattee)", "what": "asks for your Purchase Order", "source": "Email 6", "route": "plate"},
+  {"who": "Ravi Singh", "what": "wants payment confirmation", "source": "Email 8", "route": "plate"}]})
+print(json.dumps({"item": item.name, "task": s["to_act_on"][1]["task"]}))`).split('\n').pop())
+      made.push(out.task)
+      await s.open(`/life/today?open=task:${out.task}`)
+      const from = pg.locator('[data-pane] [data-task-from-email]')
+      await from.waitFor({ timeout: 15000 })
+      const text = (await from.innerText()).replace(/\s+/g, ' ')
+      must(/^From Kunal Minotra's email, .* · in the Rungamattee I168 .* digest$/.test(text), 'the from-line says: ' + text)
+      await from.locator('[data-from-email]').click()
+      await pg.locator(`[data-pane][data-pane-ref="inbox:${out.item}#email=6"]`).waitFor({ timeout: 10000 })
+      const mail = pg.locator('[data-pane] [data-digest-item][data-email="6"]')
+      await mail.waitFor({ timeout: 10000 })
+      await pg.waitForFunction(() => document.querySelector('[data-digest-item][data-email="6"]')?.hasAttribute('data-landed'), null, { timeout: 5000 })
+      await pg.locator('[data-pane-back]').click()
+      await pg.locator(`[data-pane][data-pane-ref="task:${out.task}"]`).waitFor({ timeout: 10000 })
+      await pg.locator('[data-pane] [data-from-digest]').click()
+      await pg.locator(`[data-pane][data-pane-ref="inbox:${out.item}#line=2"]`).waitFor({ timeout: 10000 })
+      const line = pg.locator('[data-pane] [data-summary-line-row="act"][data-line="2"]')
+      await line.waitFor({ timeout: 10000 })
+      await pg.waitForFunction(() => document.querySelector('[data-summary-line-row][data-line="2"]')?.hasAttribute('data-landed'), null, { timeout: 5000 })
+      must(await line.isVisible() && (await line.boundingBox()).y < (await pg.evaluate(() => window.innerHeight)), 'the line is not in view')
+      await pg.waitForFunction(() => !document.querySelector('[data-summary-line-row][data-line="2"]')?.hasAttribute('data-landed'), null, { timeout: 6000 }) // the tint fades
+      await pg.locator('[data-pane-back]').click()
+      await pg.locator(`[data-pane][data-pane-ref="task:${out.task}"]`).waitFor({ timeout: 10000 })
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
   } finally {
     await s.ctx.close()
     bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)

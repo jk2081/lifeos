@@ -23,6 +23,9 @@
   </div>
   <div class="text-sm text-ink-gray-6">
     <div v-if="task.from_chat" data-task-from-chat>From <a class="text-ink-blue-8 hover:underline" href="#" @click.prevent="openRef('ask:' + task.from_chat.thread)">{{ task.from_chat.deleted ? 'a chat (deleted)' : 'Chat' }}</a>, {{ short(task.from_chat.date) }}</div>
+    <div v-else-if="task.source_line?.who" data-task-from-email>From
+      <a class="text-ink-blue-8 hover:underline" href="#" data-from-email @click.prevent="openEmail">{{ task.source_line.who }}'s email</a><template v-if="task.source_line.date">, {{ short(task.source_line.date) }}</template>
+      <template v-if="task.source_line.kind === 'digest'"> · in the <a class="text-ink-blue-8 hover:underline" href="#" data-from-digest @click.prevent="openDigest">{{ task.source_line.digest }}</a></template></div>
     <div v-else-if="task.inbox_item">From <a class="text-ink-blue-8 hover:underline" href="#" @click.prevent="openRef('inbox:' + task.inbox_item)">{{ task.source_title || 'an inbox item' }}</a></div>
     <div v-if="safeSource" class="my-1"><Button size="sm" icon-left="lucide-external-link" :label="sourceLabel" data-open-source @click="openSource" /></div>
     <div>Created {{ short(task.creation, true) }}<span v-if="task.completed_on"> · closed {{ short(task.completed_on, true) }}</span></div>
@@ -137,6 +140,13 @@ async function load() {
 // the source of a task, such as the Gmail thread an email digest proposed it from (source_url)
 const safeSource = computed(() => /^https?:/i.test(task.value?.source_url || '') ? safeUrl(task.value.source_url) : '')
 const sourceLabel = computed(() => (/mail\.google\.com/i.test(safeSource.value) ? 'Open in Gmail' : 'Open source'))
+// the email opens in the Drawer (a digest's Emails tab, that email); the digest opens on the line the task came from
+function openEmail() {
+  const l = task.value.source_line
+  if (l.kind !== 'digest') return openRef('inbox:' + l.item)
+  openRef(`inbox:${l.item}` + (l.email ? `#email=${l.email}` : ''), { ptab: 'emails' })
+}
+const openDigest = () => openRef(`inbox:${task.value.source_line.item}` + (task.value.source_line.line ? `#line=${task.value.source_line.line}` : ''), { ptab: 'summary' })
 function openSource() { window.open(safeSource.value, '_blank', 'noopener,noreferrer') }
 
 // notes save by themselves a moment after typing stops, and when the editor loses focus; the text being typed is never replaced
