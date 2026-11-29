@@ -114,7 +114,7 @@ def _correction(space, from_dt, from_name, to_dt, to_name):
 def links_to(doctype: str, name: str) -> list:
 	"""The rows linking records to this subject (origin Brain or Owner), newest first."""
 	return frappe.get_all("Life Link", filters={"to_doctype": doctype, "to_name": name, "origin": ("in", ("Brain", "Owner"))},
-		fields=["name", "from_doctype", "from_name", "origin", "creation"], order_by="creation desc", limit=2000)
+		fields=["name", "from_doctype", "from_name", "origin", "creation", "copied", "what"], order_by="creation desc", limit=2000)
 
 
 def last_linked(doctype: str, name: str):
@@ -180,6 +180,8 @@ def timeline(doctype: str, name: str, limit: int = TIMELINE_CAP) -> tuple[list, 
 		e = entry(row.from_doctype, row.from_name)
 		if not e or (e["doctype"], e["name"]) in seen:
 			continue
+		if row.copied and row.what:  # the owner was only copied (issue 164): the line says what it was
+			e.update(copied=True, what=row.what)
 		seen.add((e["doctype"], e["name"]))
 		if e["doctype"] not in ("Life Sender Sighting",) and not frappe.has_permission(e["doctype"], "read", e["name"]):
 			continue

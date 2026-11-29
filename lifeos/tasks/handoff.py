@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, getdate, today
 
 from lifeos import permissions
-from lifeos.tasks import datewords
+from lifeos.tasks import datewords, stars
 
 HOWS = ("track", "draft", "send")
 CHANNELS = ("email", "whatsapp")
@@ -490,12 +490,13 @@ def waiting_list(space: str) -> dict:
 	rows = frappe.get_list("Life Task", filters={"space": space, "status": "Waiting", "is_archived": 0},
 		fields=["name", "title", "waiting_on", "waiting_on_person", "check_by", "handed_off_how", "handed_off_channel", "nudge_count", "looks_done_item", "looks_done_note"],
 		order_by="check_by asc, creation asc", limit=300)
-	rows = sorted(rows, key=lambda r: (r.check_by is None, str(r.check_by or "")))  # no date last
+	starred = stars.starred([r.name for r in rows])
+	rows = sorted(rows, key=lambda r: (r.name not in starred, r.check_by is None, str(r.check_by or "")))  # starred first, then by date, no date last
 	now = getdate(today())
 	week_end = add_days(now, 6 - now.weekday())
 	out = {g: [] for g in GROUPS}
 	for r in rows:
-		row = _row(r, now, week_end)
+		row = {**_row(r, now, week_end), "starred": r.name in starred}
 		out[row["group"]].append(row)
 	return out
 

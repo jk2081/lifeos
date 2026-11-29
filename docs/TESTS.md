@@ -47,6 +47,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | Chat writes a message to a person and sends it only on Send or yes (`message`, `send_message`, `edit_message`; the draft card) | `test_agents.TestMessageDrafts` | `TODAY.83` |
 | What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
+| A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the Waiting on me and Waiting on others cards; a waiting task on Today from its check-by or when starred; Copied on in a person's Mentions | `test_brain.TestRoutes`, `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
@@ -160,6 +161,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.95` a Google event's Hide here says "Stays in Google Calendar"; hidden, it reads Show here and "Hidden in Life OS", and the event leaves Day and Week
 - `TODAY.96` Google is named only in the source line, under Hide here and in the Notes line; the empty Notes line is "No notes yet. Notes stay in Life OS; Google never sees them."
 - `TODAY.97` a task made in Chat shows "From Chat, <date>" on its card
+- `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.91` the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1 and has the strongest text, in both themes
 - `TODAY.81` in a task's pane the goal picker is searchable: typing part of a goal's title filters it
 - `TODAY.82` Chat: "mark it done" on a task open in the Drawer: the Done list shows the line with Undo and the task leaves the open list
@@ -402,6 +404,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.58` Library's place tabs show one line, at 390 and 1440 px in light and dark
 - `LIBRARY.59` a page made in Chat shows Sources 1 as "Chat · date · title" and the row opens that chat in the Drawer, at 390 and 1440 px
 - `LIBRARY.60` in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>", at 390 and 1440 px
+- `LIBRARY.61` a person's Mentions show the lines they were copied on, marked "copied", at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` ⋯ › Hand off… opens the same dialog and person picker
@@ -440,11 +443,12 @@ Unit tests: `test_review.py`
 - `REVIEW.21` when a weekly and a monthly review are both due, Review shows the weekly first, then the monthly
 - `REVIEW.22` a review left after step 2 resumes at step 2 with its decisions kept
 - `REVIEW.23` deciding each goal and locking closes the cycle with cycles.close_cycle's score and makes the next cycle with the carried goals and their lead actions
-- `REVIEW.24` Weekly review > Tasks > Waiting on others groups waiting tasks by person, oldest first; Done closes one, Move to my plate puts one on the plate, Still waiting moves check-by on 7 days
+- `REVIEW.24` Waiting on others lists each waiting task, starred first, with who, when asked and check-by; Still waiting, Got it and Drop each do what they say, at 390 and 1440 px
 - `REVIEW.25` a meeting in the weekly review's week at a glance opens the event in the Drawer and the review stays
 - `REVIEW.26` in the weekly review a goal opens as the goal's Drawer layer (`?open=` names it, 480 px, full screen with Back at 390 px), Back closes it, the review stays; no SideSheet is ever in the page
 - `REVIEW.27` the same for a meeting (`?open=meeting:<event>`)
 - `REVIEW.29` on an empty space the weekly and monthly reviews show `[data-empty]` on every empty list, each with at most one action
+- `REVIEW.30` Copied on this week groups the week's copied lines by organisation (3 groups, then "N more · show"), and Make a task makes a To do task with the email as its source, at 390 and 1440 px
 - `REVIEW.28` the meetings list and Other goals open as dialogs, and a meeting opened from the list is a Drawer layer
 
 ### Settings (`tools/acceptance/settings.mjs`, 42 checks)

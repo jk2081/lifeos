@@ -23,6 +23,8 @@
   "waiting_on",
   "waiting_on_person",
   "check_by",
+  "asked_on",
+  "asked_by",
   "closed_by_brain",
   "closed_by_item",
   "handed_off_how",
@@ -358,6 +360,17 @@
    "fieldtype": "Data",
    "label": "Looks done: what came",
    "read_only": 1
+  },
+  {
+   "fieldname": "asked_by",
+   "fieldtype": "Link",
+   "label": "Asked by",
+   "options": "Life Person"
+  },
+  {
+   "fieldname": "asked_on",
+   "fieldtype": "Date",
+   "label": "Asked on"
   }
  ],
  "links": [],

@@ -406,6 +406,61 @@ class TestDashboard(LifeTestCase):
 		self.assertEqual([p["key"] for p in out["panels"]], ["goals", "goal-work"])
 		self.assertEqual(out["panels"][0]["groups"][0]["rows"][0]["ref"], f"goal:{self.goal.name}")
 
+	def test_waiting_on_me_counts_tasks_someone_asked_for_and_names_the_oldest(self):  # issue 164
+		sarwan = self.make("Life Person", full_name="Sarwan Rao", kind="Person")
+		kunal = self.make("Life Person", full_name="Kunal Minotra", kind="Person")
+		self.make("Life Task", title="i164 pay", status="Open", due_date=self.now, asked_by=sarwan.name, asked_on=add_days(self.now, -6))
+		self.make("Life Task", title="i164 order", status="Open", due_date=self.now, asked_by=kunal.name, asked_on=add_days(self.now, -2))
+		self.make("Life Task", title="i164 own", status="Open", due_date=self.now)
+		card = {c["key"]: c for c in dash.get("day", space=PRIVATE)["cards"]}["asked"]
+		self.assertEqual((card["label"], card["value"], card["sub"], card["tone"]), ("Waiting on me", 2, "oldest 6 days · Sarwan", "warn"))
+		plate = dash.get("day", space=PRIVATE)["panels"][0]["rows"]
+		self.assertEqual([r["mark"] for r in plate[:2]], ["for Sarwan Rao · 6 days", "for Kunal Minotra · 2 days"])  # those others wait on, oldest first, then the rest
+		self.assertIsNone(plate[2]["mark"])
+
+	def test_waiting_on_me_is_not_amber_before_four_days(self):
+		sarwan = self.make("Life Person", full_name="Sarwan Rao", kind="Person")
+		self.make("Life Task", title="i164 pay", status="Open", due_date=self.now, asked_by=sarwan.name, asked_on=add_days(self.now, -3))
+		card = {c["key"]: c for c in dash.get("day", space=PRIVATE)["cards"]}["asked"]
+		self.assertIsNone(card["tone"])
+
+	def test_the_done_card_always_opens_a_list(self):
+		self.make("Life Task", title="i164 due", status="Open", due_date=self.now)
+		for view in ("day", "week", "month", "year"):
+			card = {c["key"]: c for c in dash.get(view, space=PRIVATE)["cards"]}["done"]
+			self.assertEqual(card["value"], 0)
+			self.assertTrue(card["open"], view)
+		opened = dash.list("still-due", "week", space=PRIVATE)
+		self.assertIn("i164 due", [r["title"] for r in opened["rows"]])
+
+	def test_a_waiting_task_is_on_the_plate_from_its_check_by_or_every_day_when_starred(self):
+		from lifeos.tasks import stars
+
+		later = self.make("Life Task", title="i164 later", status="Waiting", waiting_on="Prerna", check_by=add_days(self.now, 3))
+		due = self.make("Life Task", title="i164 due", status="Waiting", waiting_on="Prerna", check_by=self.now)
+		rows = dash.get("day", space=PRIVATE)["panels"][0]["rows"]
+		self.assertEqual([(r["kind"], r["title"]) for r in rows if r.get("kind")], [("check", "Check on Prerna: i164 due")])
+		stars.toggle(later.name, True)
+		rows = dash.get("day", space=PRIVATE)["panels"][0]["rows"]
+		self.assertEqual([(r["kind"], r["title"]) for r in rows if r.get("kind")], [("check", "Check on Prerna: i164 due"), ("waiting", "Waiting on Prerna: i164 later")])
+		stars.toggle(later.name, False)
+		self.assertNotIn(later.name, [r.get("task") for r in dash.get("day", space=PRIVATE)["panels"][0]["rows"]])
+		self.assertTrue(due.name)
+
+	def test_a_starred_task_comes_first_on_the_plate_and_an_agent_cannot_star(self):
+		from lifeos.tasks import stars
+
+		a = self.make("Life Task", title="i164 a", status="Open", due_date=self.now)
+		b = self.make("Life Task", title="i164 b", status="Open", due_date=self.now)
+		stars.toggle(b.name, True)
+		plate = dash.get("day", space=PRIVATE)["panels"][0]["rows"]
+		self.assertEqual([r["task"] for r in plate[:2]], [b.name, a.name])
+		self.assertTrue(plate[0]["starred"])
+		frappe.set_user(AGENT)
+		with self.assertRaises(frappe.PermissionError):
+			stars.toggle(a.name, True)
+		frappe.set_user(OWNER)
+
 	def test_the_waiting_panel_is_six_lines_and_the_rest_counted(self):
 		for i in range(9):
 			self.make("Life Task", title=f"i123 wait {i}", status="Waiting", waiting_on="Ekta", check_by=add_days(self.now, 1 + i % 5))
@@ -456,7 +511,7 @@ class TestDashboard(LifeTestCase):
 		self.make("Life Task", title="i135 waits", status="Waiting", waiting_on="Ekta", due_date=on)  # not the owner's to do
 		day = dash.get("day", space=PRIVATE)
 		cards = {c["key"]: c for c in day["cards"]}
-		self.assertEqual(list(cards), ["due", "needs", "check", "done"])
+		self.assertEqual(list(cards), ["due", "asked", "waiting", "done"])
 		self.assertEqual(cards["due"]["value"], 6)  # the overdue one counts
 		self.assertEqual(cards["due"]["open"], "list:plate")
 		if later:
@@ -481,7 +536,7 @@ class TestDashboard(LifeTestCase):
 	def test_done_counts_for_the_period_and_the_lists_open(self):
 		self.seed_brain()
 		day = {c["key"]: c for c in dash.get("day", space=PRIVATE)["cards"]}
-		self.assertEqual((day["done"]["value"], day["done"]["open"]), (2, "list:done-day"))
+		self.assertEqual((day["done"]["value"], day["done"]["open"]), (2, "list:done-week"))  # Day shows Done this week (issue 164)
 		self.assertEqual(len(dash.list("done-day", "day", space=PRIVATE)["rows"]), 2)
 		self.assertEqual(len(dash.list("done-year", "day", space=PRIVATE)["rows"]), 2)
 

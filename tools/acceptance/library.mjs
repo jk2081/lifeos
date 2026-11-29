@@ -1702,6 +1702,25 @@ frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${w
       must(b === `Person · ${org} · Supplier`, `the person reads "${b}"`)
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
+    await check('LIBRARY.61', `${width} px: a person's Mentions show the lines they were copied on, marked "copied"`, async () => {
+      bench(`if not frappe.db.exists("Life Person", {"space": "${SPACE}", "full_name": "${who}"}):
+    frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person"}).insert(ignore_permissions=True)`)
+      const out = bench(`item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "I164L mail ${width} ${stamp}", "source_type": "Email", "status": "Done", "raw_text": "x", "received_on": frappe.utils.now_datetime()}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Inbox Item", "from_name": item.name, "to_doctype": "Life Person", "to_name": frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${who}"}), "link_text": "${who}", "origin": "Brain", "copied": 1, "what": "I164L asks Reshma for the invoice"}).insert(ignore_permissions=True)
+print(frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${who}"}))`).split('\n').pop()
+      try {
+        await s.open('/life/library/people/' + out)
+        await pg.locator('[data-library-person][data-loaded="1"]').waitFor({ timeout: 10000 })
+        const m = pg.locator('[data-mention]', { hasText: 'I164L asks Reshma for the invoice' })
+        await m.waitFor({ timeout: 10000 })
+        must((await m.locator('[data-mention-title]').innerText()).includes('copied'), 'the line is not marked copied: ' + await m.innerText())
+        must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      } finally {
+        bench(`frappe.set_user("Administrator")
+frappe.db.delete("Life Link", {"what": "I164L asks Reshma for the invoice"})
+frappe.db.delete("Life Inbox Item", {"title": "I164L mail ${width} ${stamp}"})`)
+      }
+    })
   } finally {
     clean()
     await s.ctx.close()

@@ -224,21 +224,35 @@ def settle_stale(task: str, decision: str, space: str | None = None):
 
 @frappe.whitelist(methods=["GET"])
 def waiting(space: str | None = None):
-	"""Waiting on others (issue 118): the waiting pile grouped by person, oldest first, and what the Brain closed by itself this week."""
+	"""Waiting on others (issue 118, 164): the waiting pile, starred first, then by check-by date, and what the Brain closed by itself this week."""
 	from lifeos.brain import asks
 
 	rv = _current(space)
 	rows = asks.waiting_rows(rv.doc.space)
-	groups = {}
-	for r in rows:
-		groups.setdefault(r["who"], []).append(r)
-	return {"groups": [{"who": who, "rows": rs} for who, rs in groups.items()], "total": len(rows),
-		"closed": asks.closed_by_itself(rv.doc.space, add_days(today(), -7))}
+	return {"rows": rows, "total": len(rows), "closed": asks.closed_by_itself(rv.doc.space, add_days(today(), -7))}
+
+
+@frappe.whitelist(methods=["GET"])
+def copied(space: str | None = None):
+	"""Copied on this week (issue 164): the week's copied lines grouped by company (or person), newest first, with a count for each group."""
+	from lifeos.review import copied as copied_mod
+
+	rv = _current(space)
+	return copied_mod.lines(rv.doc.space, rv.doc.period_start, rv.doc.period_end)
+
+
+@frappe.whitelist(methods=["POST"])
+def copied_make_task(link: str, space: str | None = None):
+	"""Make a To do task of a copied line, with the email as its source."""
+	from lifeos.review import copied as copied_mod
+
+	_open(space)
+	return copied_mod.make_task(link)
 
 
 @frappe.whitelist(methods=["POST"])
 def waiting_change(task: str, to: str, space: str | None = None):
-	"""Done, Move to my plate (plate), Still waiting (still: check-by a week on) or Not needed (not_needed) for one waiting task."""
+	"""Got it (done), Move to my plate (plate), Still waiting (still: check-by a week on) or Drop (not_needed) for one waiting task."""
 	from lifeos.brain import asks
 
 	_open(space)

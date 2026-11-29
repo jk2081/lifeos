@@ -12,7 +12,10 @@
   "to_name",
   "link_text",
   "origin",
-  "made_subject"
+  "made_subject",
+  "copied",
+  "what",
+  "task"
  ],
  "fields": [
   {
@@ -70,6 +73,23 @@
    "fieldtype": "Check",
    "label": "Made the subject",
    "description": "This link is why the subject's page was made, so Undo removes it too."
+  },
+  {
+   "fieldname": "copied",
+   "fieldtype": "Check",
+   "label": "Copied on",
+   "default": "0"
+  },
+  {
+   "fieldname": "what",
+   "fieldtype": "Data",
+   "label": "What"
+  },
+  {
+   "fieldname": "task",
+   "fieldtype": "Link",
+   "label": "Task made",
+   "options": "Life Task"
   }
  ],
  "in_create": 1,

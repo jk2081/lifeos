@@ -44,7 +44,9 @@ def _mentions(space, person, limit=MENTION_CAP, linked=()):
 	found = {}
 	for e in linked:
 		found[(e["doctype"], e["name"])] = {"doctype": e["doctype"], "name": e["name"], "kind": e["kind"], "title": e["title"] or "Untitled", "date": e["date"], "at": e["date"],
-			"how": None, "ref": e["ref"]}
+			"how": "copied" if e.get("copied") else None, "ref": e["ref"]}
+		if e.get("copied"):
+			found[(e["doctype"], e["name"])]["title"] = e["what"]  # copied on (issue 164): the line, marked "copied"
 	terms = _terms(person)
 	if terms:
 		pat = _pattern(terms)
@@ -52,8 +54,9 @@ def _mentions(space, person, limit=MENTION_CAP, linked=()):
 		where = index_where(space, [x.is_archived == 0, x.kind.isin(INDEX_KINDS), x.ref_name != (person.get("wiki_page") or ""), x.title.regexp(pat) | x.search_text.regexp(pat)])
 		query = list_query("Life Index", ["ref_doctype", "ref_name", "kind", "title", "record_date", "modified"], where, [(x.record_date, Order.desc), (x.modified, Order.desc)])
 		for r in query.limit(limit).run(as_dict=True):
-			found[(r.ref_doctype, r.ref_name)] = {"doctype": r.ref_doctype, "name": r.ref_name, "kind": LABEL[r.kind], "title": r.title or "Untitled",
-				"date": str(r.record_date), "at": str(r.modified), "how": None, "ref": REF[r.kind] + r.ref_name}
+			was = found.get((r.ref_doctype, r.ref_name)) or {}
+			found[(r.ref_doctype, r.ref_name)] = {"doctype": r.ref_doctype, "name": r.ref_name, "kind": LABEL[r.kind], "title": was.get("title") if was.get("how") == "copied" else r.title or "Untitled",
+				"date": str(r.record_date), "at": str(r.modified), "how": was.get("how"), "ref": REF[r.kind] + r.ref_name}
 		e = frappe.qb.DocType("Event")
 		events = frappe.qb.from_(e).select(e.name, e.subject, e.starts_on).where((e.life_space == space) & (e.subject.regexp(pat) | e.description.regexp(pat)))  # system: the person's mentions in the space, as the Timeline reads them
 		for ev in events.orderby(e.starts_on, order=Order.desc).limit(limit).run(as_dict=True):

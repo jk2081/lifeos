@@ -33,10 +33,28 @@
           </template>
 
           <template v-else-if="p.rows.length">
-            <Row v-for="(r, i) in p.rows" :key="(r.ref || '') + i" :pane="r.ref" :label="r.title" class="!block !py-2" data-dash-row :data-accent="r.accent || undefined" :data-task="r.task || undefined">
-              <div class="flex items-center gap-3">
+            <!-- issue 164: a waiting task to check on (Nudge, Got it, Take back), or a starred one waiting quietly -->
+            <Row v-for="(r, i) in p.rows" :key="(r.ref || '') + i" :pane="r.kind ? null : r.ref" :label="r.title" class="!block !py-2" :class="r.kind === 'check' && 'my-1 rounded-8 border !border-outline-blue-1 bg-surface-blue-1 !px-3'" data-dash-row
+              :data-accent="r.accent || undefined" :data-task="r.task || undefined" :data-check-row="r.kind === 'check' || undefined" :data-waiting-row="r.kind === 'waiting' || undefined">
+              <div v-if="r.kind === 'check'" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div class="min-w-0 flex-1 basis-56"><button type="button" class="relative break-words text-left text-base text-ink-gray-9 hover:underline focus-visible:focus-ring" @click="openRef(r.ref)">{{ r.title }}</button>
+                  <div class="text-sm text-ink-gray-6">{{ r.sub }}</div></div>
+                <div class="relative flex shrink-0 gap-1.5">
+                  <Button size="sm" variant="outline" label="Nudge" :aria-label="`Nudge: ${r.title}`" data-check-nudge @click="nudgeTask(r.task)" />
+                  <Button size="sm" variant="outline" label="Got it" :aria-label="`Got it: ${r.title}`" data-check-got @click="gotIt(r)" />
+                  <Button size="sm" variant="ghost" label="Take back" :aria-label="`Take back: ${r.title}`" data-check-back @click="takeBack(r)" />
+                </div>
+              </div>
+              <div v-else-if="r.kind === 'waiting'" class="flex items-center gap-3 text-ink-gray-6">
+                <Button class="relative shrink-0 text-ink-amber-9 [&_svg]:fill-current" size="sm" variant="ghost" icon="lucide-star" :label="`Remove the star: ${r.title}`" data-plate-star aria-pressed="true" @click="toggleStar(r)" />
+                <span class="min-w-0 flex-1 break-words text-sm">{{ r.title }}</span><span class="shrink-0 text-sm tabular-nums">{{ r.sub }}</span>
+              </div>
+              <div v-else class="flex items-center gap-3">
                 <Checkbox v-if="r.checkable" class="relative shrink-0" :model-value="false" :aria-label="`Mark done: ${r.title}`" data-plate-check @update:model-value="markDone(r)" />
-                <span class="min-w-0 flex-1 break-words text-base" :class="r.accent ? 'text-ink-blue-8' : r.done ? 'text-ink-gray-6 line-through' : 'text-ink-gray-9'">{{ r.title }}</span>
+                <span class="min-w-0 flex-1 break-words text-base" :class="r.accent ? 'text-ink-blue-8' : r.done ? 'text-ink-gray-6 line-through' : 'text-ink-gray-9'">{{ r.title }}
+                  <span v-if="r.mark" class="ml-1.5 inline-block whitespace-nowrap rounded-full bg-surface-amber-1 px-2 py-px text-sm text-ink-amber-9" data-plate-mark>{{ r.mark }}</span></span>
+                <Button v-if="r.checkable" class="relative shrink-0" :class="r.starred ? 'text-ink-amber-9 [&_svg]:fill-current' : 'text-ink-gray-5'" size="sm" variant="ghost" icon="lucide-star" :aria-pressed="!!r.starred"
+                  :label="r.starred ? `Remove the star: ${r.title}` : `Star: ${r.title}`" data-plate-star @click="toggleStar(r)" />
                 <span class="shrink-0 text-sm tabular-nums" :class="r.tone === 'warn' ? 'text-ink-amber-9' : r.accent ? 'text-ink-blue-8' : 'text-ink-gray-6'">{{ r.sub }}</span>
               </div>
               <Progress v-if="r.percent != null && ['weeks', 'cycles', 'months'].includes(p.kind)" class="mt-1.5" size="sm" :value="Math.min(r.percent, 100)"
@@ -78,6 +96,7 @@ import { errorText, tryCall } from '@/lib/api'
 import { store } from '@/lib/store'
 import { onRecordChanged, openRef, recordChanged } from '@/lib/pane'
 import { UNDO_MS } from '@/lib/someday'
+import { nudge } from '@/lib/handoff'
 
 const props = defineProps({ view: String, mode: { type: String, default: 'overview' } })
 const emit = defineEmits(['loaded'])
@@ -105,5 +124,17 @@ async function markDone(r) {
   recordChanged(`task:${r.task}`)
   toast.success(`Done: ${r.title}`, { duration: UNDO_MS, action: { label: 'Undo', onClick: async () => { await tryCall(() => todayData.tasks.set_status({ task: r.task, status: 'Open' })); recordChanged(`task:${r.task}`) } } })
 }
+// a star is the person's own mark; starred tasks come first
+async function toggleStar(r) {
+  if (await tryCall(() => todayData.tasks.star({ task: r.task, on: !r.starred }))) recordChanged(`task:${r.task}`)
+}
+// the check row: Got it (Done), Take back (To do), Nudge (the hand-off draft)
+async function gotIt(r) {
+  if (await tryCall(() => todayData.tasks.set_status({ task: r.task, status: 'Done' }), 'Got it.')) recordChanged(`task:${r.task}`)
+}
+async function takeBack(r) {
+  if (await tryCall(() => todayData.tasks.take_back({ task: r.task }), 'Back on your plate.')) recordChanged(`task:${r.task}`)
+}
+const nudgeTask = (task) => nudge(task)
 defineExpose({ reload: load, data: computed(() => d.value) })
 </script>

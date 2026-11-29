@@ -6,11 +6,11 @@ import frappe
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder import functions as fn
-from frappe.utils import add_days, getdate, today
+from frappe.utils import add_days, cint, getdate, today
 
 from lifeos.goals import cycles
 from lifeos.library import chat_source
-from lifeos.tasks import datewords
+from lifeos.tasks import datewords, stars
 from lifeos.web import gone_names
 from lifeos import permissions
 from lifeos.goals.areas import off_criterion
@@ -19,7 +19,7 @@ from lifeos.api.utils import (area_criterion, count_tabs, extra_fields, filter_c
 
 OPEN = ("Open", "Doing", "Waiting")
 FIELDS = ["name", "title", "status", "due_date", "area", "area_guessed", "area_confidence", "goal", "inbox_item", "carried_from", "waiting_on",
-	"waiting_on_person", "handed_off_how", "handed_off_on", "creation", "completed_on", "source_url", "is_archived", "notes_md", "last_touched_on", "owner", "scheduled_at", "duration_min"]
+	"waiting_on_person", "asked_by", "asked_on", "handed_off_how", "handed_off_on", "creation", "completed_on", "source_url", "is_archived", "notes_md", "last_touched_on", "owner", "scheduled_at", "duration_min"]
 OPEN_LOOP_DAYS = 14
 
 
@@ -29,11 +29,15 @@ def decorate(rows):
 	goals = names_map("Life Goal", [r.goal for r in rows], "title")
 	sources = names_map("Life Inbox Item", [r.inbox_item for r in rows], "title")
 	chats = chat_source.of_records("Life Task", [r.name for r in rows])
+	starred = stars.starred([r.name for r in rows])
+	askers = names_map("Life Person", [r.get("asked_by") for r in rows if r.get("asked_by")], "full_name")
 	for r in rows:
+		r["starred"] = r.name in starred  # this person's star (issue 164)
+		r["asked_by_name"] = askers.get(r.get("asked_by"))
 		r["from_chat"] = chats.get(r.name)  # the chat it was made in (issue 162): {thread, title, date, deleted}
 		r["area_name"], r["goal_title"] = areas.get(r.area), goals.get(r.goal)
 		r["source_title"] = sources.get(r.inbox_item)
-		for k in ("due_date", "creation", "completed_on", "last_touched_on"):
+		for k in ("due_date", "creation", "completed_on", "last_touched_on", "asked_on"):
 			r[k] = str(r[k])[:19] if r.get(k) else None
 	return rows
 
@@ -598,6 +602,12 @@ def nudge(task: str, channel: str | None = None):
 	from lifeos.tasks import handoff
 
 	return handoff.nudge(task, channel)
+
+
+@frappe.whitelist(methods=["POST"])
+def star(task: str, on: bool = True):
+	"""Star a task (or take the star off): the person's own mark, Frappe's Like. Starred tasks come first on the plate and in the Waiting list."""
+	return stars.toggle(task, cint(on) == 1)
 
 
 @frappe.whitelist(methods=["POST"])

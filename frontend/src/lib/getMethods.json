@@ -131,6 +131,7 @@
  "lifeos.api.weekly.meetings_list",
  "lifeos.api.weekly.stale_tasks",
  "lifeos.api.weekly.waiting",
+ "lifeos.api.weekly.copied",
  "lifeos.api.weekly.plate",
  "lifeos.api.weekly.goals",
  "lifeos.api.weekly.goal",
