@@ -37,7 +37,7 @@
             <Row v-for="(r, i) in p.rows" :key="(r.ref || '') + i" :pane="r.kind ? null : r.ref" :label="r.title" class="!block !py-2" :class="r.kind === 'check' && 'my-1 rounded-8 border !border-outline-blue-1 bg-surface-blue-1 !px-3'" data-dash-row
               :data-accent="r.accent || undefined" :data-task="r.task || undefined" :data-check-row="r.kind === 'check' || undefined" :data-waiting-row="r.kind === 'waiting' || undefined">
               <div v-if="r.kind === 'check'" class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <div class="min-w-0 flex-1 basis-56"><button type="button" class="relative break-words text-left text-base text-ink-gray-9 hover:underline focus-visible:focus-ring" @click="openRef(r.ref)">{{ r.title }}</button>
+                <div class="min-w-0 flex-1 basis-56"><LinkButton class="relative text-base text-ink-gray-9" @click="openRef(r.ref)">{{ r.title }}</LinkButton>
                   <div class="text-sm text-ink-gray-6">{{ r.sub }}</div></div>
                 <div class="relative flex shrink-0 gap-1.5">
                   <Button size="sm" variant="outline" label="Nudge" :aria-label="`Nudge: ${r.title}`" data-check-nudge @click="nudgeTask(r.task)" />
@@ -91,6 +91,7 @@ import { Button, Checkbox, Progress, Skeleton, toast } from 'frappe-ui'
 import Card from '@/components/ui/Card.vue'
 import Stat from '@/components/ui/Stat.vue'
 import Row from '@/components/ui/Row.vue'
+import LinkButton from '@/components/ui/LinkButton.vue'
 import { todayData } from '@/data/today'
 import { errorText, tryCall } from '@/lib/api'
 import { store } from '@/lib/store'
