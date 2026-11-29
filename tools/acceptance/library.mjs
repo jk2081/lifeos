@@ -535,7 +535,7 @@ print(json.dumps(out))`)
 	print(json.dumps("allowed"))
 except frappe.PermissionError:
 	print(json.dumps("refused"))`)
-    must(after === 'refused', 'the agent can still edit a page kept in My notes')
+    must(after === 'refused', 'the agent can still edit a page kept in My notes: ' + 'DBG coll=' + (await docOf(refused.page)).collection + ' btn=' + (await pg.locator('[data-move-collection]').allInnerTexts()) + ' agent=' + after)
     return 'refused, conflict, undone, kept'
   })
 
@@ -549,13 +549,13 @@ except frappe.PermissionError:
     must(p.name, '')
   })
 
-  await check('LIBRARY.17', `${width} px: Library's tabs are Everything, Notes, Documents, People and Chats; each opens from its tab and its path`, async () => {
+  await check('LIBRARY.17', `${width} px: Library's tabs are Everything, Pages, People, Documents and Chats; each opens from its tab and its path`, async () => {
     // set 6: the sidebar's Records (Sources, Notes, Wiki, Vault, Timeline) became Library's tabs; issue 14 gave it its own
     await s.open('/life')
     await nav('Library')
     must(new URL(pg.url()).pathname === '/life/library', `Library opened ${new URL(pg.url()).pathname}`)
     const bar = pg.locator('[data-place-tabs]').first()
-    for (const [t, p] of [['notes', '/life/library/notes'], ['documents', '/life/library/documents'], ['people', '/life/library/people'], ['chats', '/life/library/chats'], ['all', '/life/library']]) {
+    for (const [t, p] of [['pages', '/life/library/pages'], ['people', '/life/library/people'], ['documents', '/life/library/documents'], ['chats', '/life/library/chats'], ['all', '/life/library']]) {
       await bar.locator(`[data-tab="${t}"]`).click()
       await pg.waitForLoadState('networkidle')
       await settle()
@@ -688,8 +688,8 @@ frappe.db.sql("update \`tabLife Person\` set space = %s where space = %s", ("${S
 out = {}
 mk = lambda **v: frappe.get_doc({"space": "${SPACE}", **v}).insert(ignore_permissions=True).name
 career = frappe.db.get_value("Life Area", {"space": "${SPACE}", "area_name": "Career", "parent_area": ("is", "not set")})
-out["note"] = mk(doctype="Life Note", title="${T('note')}", content_md="the ${WORD} idea", area=career)
-out["other"] = mk(doctype="Life Note", title="${T('plain')}", content_md="nothing special here")
+out["note"] = mk(doctype="Life Note", visibility="Everyone", title="${T('note')}", content_md="the ${WORD} idea", area=career)
+out["other"] = mk(doctype="Life Note", visibility="Everyone", title="${T('plain')}", content_md="nothing special here")
 out["wiki"] = mk(doctype="Life Note", title="${T('org')}", collection="Wiki", summary="Organisation · Honda dealer", content_md="x")
 out["doc"] = mk(doctype="Life Vault Document", title="${T('passport')}", doc_type="ID")
 out["chat"] = mk(doctype="Life Chat Log", title="${T('chat')}", assistant="Claude", date=frappe.utils.today(), summary_md="s", open_items=[{"text": "do it", "status": "Open"}, {"text": "and it", "status": "Open"}])
@@ -796,7 +796,7 @@ print(json.dumps({"listed": any(r["name"] == "${ids.doc}" for r in rows), "other
         must(where.x > title.x && date.x > where.x && Math.abs(title.y - date.y) < 40, 'the row is not side by side')
       }
       const tabs = await pg.locator('[data-place-tabs] [data-tab]').evaluateAll((els) => els.map((e) => e.dataset.tab))
-      must(['all', 'notes', 'documents', 'people', 'chats'].every((t) => tabs.includes(t)), 'a tab is missing: ' + tabs.join())
+      must(['all', 'pages', 'people', 'documents', 'chats'].every((t) => tabs.includes(t)), 'a tab is missing: ' + tabs.join())
       must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
     })
   } finally {
@@ -974,8 +974,8 @@ out = {}
 out["org"] = mk(doctype="Life Person", full_name="${T('Acme Ltd')}", kind="Organisation")
 out["asha"] = mk(doctype="Life Person", full_name="${T('Asha')}", kind="Person", organisation=out["org"], role="Buyer")
 out["ravi"] = mk(doctype="Life Person", full_name="${T('Ravi')}", kind="Person", organisation=out["org"])
-out["old"] = mk(doctype="Life Note", title="${T('old note')}", content_md="Met ${T('Asha')} in May.")
-out["new"] = mk(doctype="Life Note", title="${T('new note')}", content_md="${T('Asha')} sent the papers.")
+out["old"] = mk(doctype="Life Note", visibility="Everyone", title="${T('old note')}", content_md="Met ${T('Asha')} in May.")
+out["new"] = mk(doctype="Life Note", visibility="Everyone", title="${T('new note')}", content_md="${T('Asha')} sent the papers.")
 out["task"] = mk(doctype="Life Task", title="${T('chase papers')}", status="Waiting", waiting_on="the bank", waiting_on_person=out["asha"])
 frappe.db.sql("update \`tabLife Index\` set record_date = '2026-05-01' where ref_name = %s", out["old"])
 print(json.dumps(out))`).split('\n').pop()))
@@ -1270,11 +1270,11 @@ subjects.link("${SPACE}", "Life Inbox Item", it, "Life Person", "${seeded.org}")
         must(JSON.stringify((await pinsOf()).map((p) => p.name)) === JSON.stringify([second, seeded.org]), 'dragging did not reorder the pins: ' + JSON.stringify((await pinsOf()).map((p) => p.name)))
       })
 
-      await check('LIBRARY.44', `${width} px: Library > Pages is the first section, filters by kind and by status, and lists the seeded pages`, async () => {
+      await check('LIBRARY.44', `${width} px: Library > Pages is the section after Everything, filters by kind and by status, and lists the seeded pages`, async () => {
         await u.open('/life/library/pages')
         await pg.locator('[data-library-pages][data-loaded="1"]').waitFor({ timeout: 15000 })
         const tabs = await pg.locator('[data-place-tabs] [role="tab"], [data-place-tabs] button').allInnerTexts()
-        must(tabs[0]?.trim().startsWith('Pages'), 'Pages is not the first section: ' + tabs.join(' | '))
+        must(tabs[1]?.trim().startsWith('Pages'), 'Pages is not the section after Everything: ' + tabs.join(' | '))
         const rows = () => pg.locator('[data-pages-row]').evaluateAll((els) => els.map((e) => ({ name: e.dataset.name, kind: e.dataset.kind, status: e.dataset.status })))
         const has = async (n) => (await rows()).some((r) => r.name === n)
         must((await has(seeded.org)) && (await has(seeded.people[0])) && (await has(seeded.part)), 'the seeded company, person and part are not listed')

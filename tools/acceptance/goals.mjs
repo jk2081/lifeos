@@ -229,7 +229,7 @@ for (const width of WIDTHS) {
             must(await pane.isVisible() && new URL(pg.url()).searchParams.get('tab') === t && new URL(pg.url()).pathname === page, `${page} ${t}: a row did not open the pane in the tab`)
           }
         } else {
-          must((await pg.locator('[data-tab-panel="links"] [data-row]').count()) === said, `${page} links: the tab says ${said}`)
+          must((await pg.locator('[data-tab-panel="links"] [data-row]').count()) === said, `${page} links: the tab says ${said}, rows ${await pg.locator('[data-tab-panel="links"] [data-row]').count()}`)
         }
         must((await overflow()) <= 0, `${page} ${t}: the page scrolls sideways`)
         n++
@@ -1483,7 +1483,7 @@ print(c.name)`).split('\n').pop()
 
     await check('GOALS.53', `${width} px: a journal page is a note in Library > Notes and opens with its photo and its date`, async () => {
       // a page of its own, with a photograph, so that this check does not depend on another check having made one
-      const jp = bench(`p = frappe.get_doc({"doctype": "Life Note", "space": "${SPACE}", "title": "${T('journal page')}", "collection": "My notes", "page_date": frappe.utils.today(), "content_md": "${T('page words')}"}).insert(ignore_permissions=True)
+      const jp = bench(`p = frappe.get_doc({"doctype": "Life Note", "space": "${SPACE}", "title": "${T('journal page')}", "collection": "My notes", "visibility": "Everyone", "page_date": frappe.utils.today(), "content_md": "${T('page words')}"}).insert(ignore_permissions=True)
 print(p.name)`).split('\n').pop()
       const file = (await s.upload('Life Note', jp, `i45-${width}-${stamp}.png`, 'image/png', await pg.screenshot())).file_url
       bench(`frappe.db.set_value("Life Note", "${jp}", "image", "${file}")`)
@@ -1588,7 +1588,7 @@ g = frappe.get_doc({"doctype": "Life Goal", "space": space, "cycle": cycle.name,
 old = frappe.get_doc({"doctype": "Life Goal", "space": space, "title": "I56 old ${width}", "horizon": "Year", "target_date": add_days(today(), 200), "area": career.name, "done_when": "Done"}).insert(ignore_permissions=True)
 frappe.db.set_value("Life Goal", old.name, {"done_when": "", "measure_kind": ""})  # a goal from before the rule: a new one cannot be saved without it
 t = frappe.get_doc({"doctype": "Life Task", "space": space, "title": "I56 task ${width}", "goal": g.name, "area": areas[0].name}).insert(ignore_permissions=True)
-n = frappe.get_doc({"doctype": "Life Note", "space": space, "title": "I56 note ${width}", "goal": g.name, "area": areas[0].name, "content_md": "x"}).insert(ignore_permissions=True)
+n = frappe.get_doc({"doctype": "Life Note", "space": space, "title": "I56 note ${width}", "visibility": "Everyone", "goal": g.name, "area": areas[0].name, "content_md": "x"}).insert(ignore_permissions=True)
 print(json.dumps({"cycle": cycle.name, "goal": g.name, "old": old.name, "career": career.name, "part": part.name, "actions": [a.name for a in g.actions], "task": t.name, "note": n.name}))`).split('\n').pop())
     const goalPage = async (name) => { await one.open(`/life/goals/${name}`); await pg.locator('[data-goal-overview]').waitFor({ timeout: 10000 }); await settle() }
     const dialog = () => pg.locator('[role="dialog"]').last()
@@ -2216,7 +2216,7 @@ g = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "${T} goal", "
 deven = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Deven", "kind": "Person"}).insert(ignore_permissions=True).name
 kartik = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Kartik", "kind": "Person"}).insert(ignore_permissions=True).name
 frappe.get_doc({"doctype": "Life Task", "space": sp, "title": "${T} hand-off", "goal": g, "area": area, "status": "Waiting", "waiting_on": "${T} Deven", "waiting_on_person": deven}).insert(ignore_permissions=True)
-frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T} pricing notes", "goal": g, "area": area, "content_md": "Offer."}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T} pricing notes", "visibility": "Everyone", "goal": g, "area": area, "content_md": "Offer."}).insert(ignore_permissions=True)
 frappe.db.set_value("Life Note", {"title": "${T} pricing notes"}, "owner", "owner@lifeos.test")  # a page made here is Private to its owner
 print(json.dumps({"goal": g, "deven": deven, "kartik": kartik, "area": area}))`).split('\n').pop())
   try {

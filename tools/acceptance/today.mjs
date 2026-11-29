@@ -2469,7 +2469,7 @@ sp = "${SPACE}"
 area = frappe.get_all("Life Area", filters={"space": sp, "is_focus": 0}, pluck="name", limit=1)[0]
 goal = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "I172 goal ${stamp172}", "area": area, "horizon": "Long term", "done_when": "Done"}).insert(ignore_permissions=True).name
 task = frappe.get_doc({"doctype": "Life Task", "space": sp, "title": "I172 task ${stamp172}", "status": "Open", "goal": goal}).insert(ignore_permissions=True).name
-note = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "I172 note ${stamp172}", "content_md": "x"}).insert(ignore_permissions=True).name
+note = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "I172 note ${stamp172}", "visibility": "Everyone", "content_md": "x"}).insert(ignore_permissions=True).name
 chat = frappe.get_doc({"doctype": "Life Chat Log", "space": sp, "title": "I172 chat ${stamp172}", "date": frappe.utils.today()}).insert(ignore_permissions=True).name
 for dt, n in (("Life Note", note), ("Life Chat Log", chat)):
     frappe.get_doc({"doctype": "Life Link", "space": sp, "from_doctype": dt, "from_name": n, "to_doctype": "Life Task", "to_name": task, "origin": "Text", "link_text": "I172 task ${stamp172}"}).insert(ignore_permissions=True)

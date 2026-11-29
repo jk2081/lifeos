@@ -116,7 +116,7 @@ for (const width of WIDTHS) {
       await s.open('/life/library/notes')
       await pg.keyboard.press(']')
       await settle()
-      must(new URL(pg.url()).pathname === '/life/library/documents', `] on the Library went to ${new URL(pg.url()).pathname}`)
+      must(new URL(pg.url()).pathname === '/life/library/people', `] on the Library went to ${new URL(pg.url()).pathname}`)
     } else {
       // the last tab, and a page shown as a tab after them: the row scrolls sideways with it in view, the page does not
       for (const p of ['/life/library/files', '/life/library/archive', '/life/goals/someday']) {

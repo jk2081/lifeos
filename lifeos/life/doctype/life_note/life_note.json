@@ -157,7 +157,7 @@
    "fieldname": "visibility",
    "fieldtype": "Select",
    "label": "Visibility",
-   "options": "Private\nShared\nEveryone",
+   "options": "\nPrivate\nShared\nEveryone",
    "in_standard_filter": 1
   },
   {

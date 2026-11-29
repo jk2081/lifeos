@@ -386,7 +386,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.14` conflict: an agent edits the open page; typing then saving shows the conflict and nothing is lost
 - `LIBRARY.15` wiki rules: the agent cannot edit My notes or the rules page; a stale version is a conflict; Undo restores and logs Reverted; Keep in My notes stops the agent
 - `LIBRARY.16` Health lists a broken [[link]] and an orphan page
-- `LIBRARY.17` Library's tabs are Everything, Notes, Documents, People and Chats; each opens from its tab and its path
+- `LIBRARY.17` Library's tabs are Everything, Pages, People, Documents and Chats; each opens from its tab and its path
 - `LIBRARY.18` Library > Notes: the assistant's notes carry "Kept by the assistant" with the rules on top; Written by me leaves them out; the Changes view shows a diff and Undo resto…
 - `LIBRARY.19` A Vault document is a capture of kind Document, marked sensitive, with its expiry; the agent cannot read it, nor a note marked sensitive, while the switch is off; only…
 - `LIBRARY.20` on an empty space the Library says what will appear and offers + Capture; People says the same
@@ -413,7 +413,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.41` with no AI key, Ask says it needs one, links to Settings › AI and shows what search finds for the same words
 - `LIBRARY.42` a company page shows its header with the status and part, the brief with source numbers, Open, People, Files, Timeline and Your notes; a source number opens its email
 - `LIBRARY.43` Pin puts the page in the sidebar with the company icon; a new link shows "· 1" until the page is opened; dragging reorders the pins
-- `LIBRARY.44` Library > Pages is the first section, filters by kind and by status, and lists the seeded pages
+- `LIBRARY.44` Library > Pages is the section after Everything, filters by kind and by status, and lists the seeded pages
 - `LIBRARY.45` Your notes takes text, and a brief rewrite afterwards leaves it unchanged
 - `LIBRARY.46` the page, the list and a pin in light and dark: no script error, nothing cut off; on a phone the pins are at the top of Library
 - `LIBRARY.47` on an empty space Pages says what will appear and offers + Capture
