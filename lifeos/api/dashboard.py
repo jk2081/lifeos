@@ -313,13 +313,12 @@ def count_open(space, due_from=None, due_to=None):
 
 
 def plate_rows(space, on, limit=LIST_MAX):
-	"""Your plate: open tasks due `on` or overdue, a top-three task first (marked), then overdue before the rest, then by priority."""
-	rows = open_tasks(space, ["name", "title", "due_date", "priority", "area", "is_top_three"], None, on).run()
-	rank = {"I": 1, "II": 2, "III": 3, "IV": 4}
-	rows = sorted(rows, key=lambda r: (not r[5], getdate(r[2]), rank.get(r[3], 5), r[1]))[:limit]
-	names = names_map("Life Area", [r[4] for r in rows if r[4]], "area_name")
+	"""Your plate: open tasks due `on` or overdue, a top-three task first (marked), then overdue before the rest, then in the order they were made."""
+	rows = open_tasks(space, ["name", "title", "due_date", "area", "is_top_three", "creation"], None, on).run()
+	rows = sorted(rows, key=lambda r: (not r[4], getdate(r[2]), r[5]))[:limit]
+	names = names_map("Life Area", [r[3] for r in rows if r[3]], "area_name")
 	out = []
-	for name, title, due, _p, area, top in rows:
+	for name, title, due, area, top, _created in rows:
 		late = getdate(due) < getdate(on)
 		sub = " · ".join(x for x in (_short(due) if late else None, names.get(area)) if x)
 		out.append(row(title, sub or None, f"task:{name}", tone="warn" if late else None, accent=bool(top), task=name, checkable=True))

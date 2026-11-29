@@ -132,7 +132,6 @@ function factChips(p) {
   if (p.kind === 'Month Goal') out.push(`${pl.month}/${pl.year}`)
   if (p.kind === 'Journal Page') out.push(pl.page_date, pl.page_number ? 'pages ' + pl.page_number : '')
   if (p.kind === 'Vault Document' && pl.expiry_date) out.push('expires ' + pl.expiry_date)
-  if (pl.priority) out.push('Priority ' + pl.priority)
   return out.filter(Boolean)
 }
 

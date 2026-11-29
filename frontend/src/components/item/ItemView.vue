@@ -20,12 +20,25 @@
       <Button v-if="meta.fullPage" :size="btnSize" label="Open full page" :route="meta.fullPage" data-pane-full />
       </div>
       <Button v-if="!phone" class="shrink-0" :size="btnSize" variant="ghost" :label="drawer.wide ? 'Collapse' : 'Expand'" data-pane-expand @click="drawer.wide = !drawer.wide" />
+      <!-- issue 160: a record's other actions live in one menu (a task: Hand off, Doing, Someday, Carry, Drop, Delete) -->
+      <Dropdown v-if="meta.menu?.length && !missing" class="shrink-0" :options="meta.menu" align="end">
+        <Button :size="btnSize" variant="ghost" icon="lucide-ellipsis" label="More actions" tooltip="More actions" data-pane-more />
+      </Dropdown>
       <Button class="shrink-0" :size="btnSize" icon="lucide-x" label="Close" tooltip="Close" data-pane-close @click="closePane" />
     </div>
     <div class="min-w-0">
       <!-- issue 83: the item's path inside the pane, the place it lives in first -->
       <div class="text-sm text-ink-gray-6" data-pane-path>{{ place }} / {{ label }}</div>
-      <h2 class="break-words text-lg-semibold text-ink-gray-9" data-pane-title>{{ meta.title || (missing ? 'Not found' : 'Loading…') }}</h2>
+      <div class="flex items-start gap-2.5">
+        <!-- issue 160: the tick before a task's title marks it Done, and un-ticks it back to To do -->
+        <Checkbox v-if="meta.tick" class="mt-1.5 shrink-0" size="md" :model-value="meta.tick.done" :disabled="!meta.tick.writable"
+          :aria-label="meta.tick.done ? 'Mark as to do' : 'Mark as done'" data-pane-tick @update:model-value="meta.tick.toggle" />
+        <Textarea v-if="editingTitle" v-model="titleDraft" class="min-w-0 flex-1 !text-lg-semibold" :rows="2" aria-label="Title" data-pane-title-input
+          @keydown.enter.prevent="$event.target.blur()" @keydown.esc.prevent="cancelTitle" @blur="saveTitle" />
+        <h2 v-else class="min-w-0 flex-1 break-words text-lg-semibold text-ink-gray-9" :class="meta.titleEdit?.writable && 'cursor-text rounded-4 hover:bg-surface-gray-2 focus-visible:focus-ring'"
+          :tabindex="meta.titleEdit?.writable ? 0 : undefined" data-pane-title @click="startTitle" @keydown.enter="startTitle">{{ meta.title || (missing ? 'Not found' : 'Loading…') }}</h2>
+      </div>
+      <div v-if="meta.statusLine" class="text-sm text-ink-gray-6" :class="meta.tick ? 'pl-7' : ''" data-pane-status>{{ meta.statusLine }}</div>
     </div>
     <div v-if="meta.area || meta.goal || meta.sub" class="flex flex-wrap items-center gap-2">
       <Button v-if="meta.area" size="sm" variant="outline" icon-left="lucide-folder" :label="meta.area_name || 'Area'" :route="`/today?area=${meta.area}`" />
@@ -53,7 +66,7 @@
 // the URL (lib/pane.js). The inside is defined once and used in both places.
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Alert, Button } from 'frappe-ui'
+import { Alert, Button, Checkbox, Dropdown, Textarea } from 'frappe-ui'
 import TabBar from '@/components/TabBar.vue'
 import Card from '@/components/ui/Card.vue'
 import Drawer from '@/components/ui/Drawer.vue'
@@ -85,6 +98,9 @@ const router = useRouter()
 const route = useRoute()
 const el = ref(null)
 const meta = ref({})
+const editingTitle = ref(false)
+const titleDraft = ref('')
+let titleCancelled = false
 const missing = ref(false)
 const stamp = ref(0)
 // the path names the view the record was opened in: Week / Event, Month / Event (issue 99); Day when it is Day or somewhere else
@@ -121,6 +137,7 @@ function gotMeta(m) {
 watch(() => cur.value?.ref, async (now, before) => {
   if (before && el.value) scrolls.set(before, bodyEl()?.scrollTop || 0)
   meta.value = {}
+  editingTitle.value = false
   missing.value = false
   if (now && !before) opener = document.activeElement
   if (now) {
@@ -138,6 +155,25 @@ watch(() => cur.value?.ref, async (now, before) => {
 
 function changed() {
   if (cur.value) recordChanged(cur.value.ref)
+}
+// issue 160: a task's heading is its title: click to edit, Enter or leaving the box saves, Escape drops the change
+async function startTitle() {
+  if (!meta.value.titleEdit?.writable || editingTitle.value) return
+  titleDraft.value = meta.value.title || ''
+  titleCancelled = false
+  editingTitle.value = true
+  await nextTick()
+  el.value?.querySelector('[data-pane-title-input]')?.focus()
+}
+function cancelTitle() {
+  titleCancelled = true
+  editingTitle.value = false
+}
+function saveTitle() {
+  if (!editingTitle.value) return
+  editingTitle.value = false
+  const text = titleDraft.value.trim()
+  if (!titleCancelled && text && text !== meta.value.title) meta.value.titleEdit.save(text)
 }
 function reload() {
   stamp.value++

@@ -449,7 +449,7 @@ class TestDashboard(LifeTestCase):
 		on = gd(self.now)
 		end = dash.bounds("week", on)[1]
 		overdue = self.make("Life Task", title="i135 overdue", status="Open", due_date=add_days(on, -2))
-		today_tasks = [self.make("Life Task", title=f"i135 today {i}", status="Open", due_date=on, priority="II") for i in range(5)]
+		today_tasks = [self.make("Life Task", title=f"i135 today {i}", status="Open", due_date=on) for i in range(5)]
 		later = [add_days(on, 1), add_days(on, 1)] if end > on else []  # Sunday has no days left in the week
 		for d in later:
 			self.make("Life Task", title="i135 later", status="Open", due_date=d)
@@ -473,7 +473,7 @@ class TestDashboard(LifeTestCase):
 	def test_your_plate_puts_the_top_three_first_and_stops_at_eight(self):
 		for i in range(9):
 			self.make("Life Task", title=f"i135 p{i}", status="Open", due_date=self.now)
-		top = self.make("Life Task", title="i135 top", is_top_three=1, top_three_week=self.monday, status="Open", due_date=self.now, priority="IV")
+		top = self.make("Life Task", title="i135 top", is_top_three=1, top_three_week=self.monday, status="Open", due_date=self.now)
 		plate = dash.get("day", space=PRIVATE)["panels"][0]
 		self.assertEqual((len(plate["rows"]), plate["more"]["n"], plate["more"]["open"]), (8, 2, "list:plate"))
 		self.assertEqual((plate["rows"][0]["task"], plate["rows"][0]["accent"]), (top.name, True))

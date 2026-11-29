@@ -1295,3 +1295,17 @@ class TestRules(LessonCase):
 		self.script(task("Read the noise", confidence=0.99), answer("Noise."))
 		self.process(more)
 		self.assertEqual(frappe.db.get_value("Life Proposal", {"inbox_item": more.name}, "status"), "Pending")
+
+
+class TestTaskProposalHasNoPriority(LifeTestCase):
+	def test_a_task_proposal_with_priority_is_refused_and_the_skill_no_longer_mentions_the_marks(self):
+		"""Issue 160: priority is gone from Life Task, so a Task proposal naming it is refused as an unknown field."""
+		from lifeos.brain import proposals
+
+		with self.assertRaises(proposals.PayloadError) as e:
+			proposals.validate("Task", {"title": "Call Ravi", "priority": "I"}, PRIVATE, {})
+		self.assertIn("priority", str(e.exception))
+		self.assertNotIn("priority", proposals.SCHEMA["Task"]["fields"])
+		skill = (Path(__file__).resolve().parents[1] / "skills" / "lifeos.md").read_text()
+		self.assertNotIn("I to IV", skill)
+		self.assertNotIn("priority marks", skill)

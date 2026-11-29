@@ -955,7 +955,7 @@ def detail(goal: str):
 	"""A goal page: the goal, its actions, and its history across cycles through the carried_from chain."""
 	doc = permissions.get_doc_checked("Life Goal", goal)
 	done, counted = task_counts([doc.name]).get(doc.name, (0, 0))
-	order = ["Doing", "Open", "Waiting", "Done", "Dropped", "Carried"]
+	order = ["Doing", "Open", "Waiting", "Done", "Dropped"]
 	tf = {"goal": doc.name}
 	if frappe.session.user != "Administrator":  # a member sees only the tasks of their own spaces
 		tf["space"] = ("in", [*permissions.user_spaces()] or [""])

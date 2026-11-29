@@ -21,9 +21,9 @@
       <div class="flex flex-wrap items-center gap-2"><slot /><AskBox v-if="!store.isAgent" /></div>
     </div>
   </PageHeader>
-  <!-- a place's tabs (Plan, Library) under the header of whichever screen is open in it -->
-  <div v-if="place" class="flex flex-none items-center justify-between border-b border-outline-gray-1 max-md:flex-col max-md:items-stretch">
-    <TabBar class="min-w-0 flex-1 max-md:w-full" inset :tabs="place.tabs" :model-value="place.current" :label="place.label" data-place-tabs @update:model-value="place.set" />
+  <!-- a place's tabs (Plan, Library) under the header of whichever screen is open in it; the row draws the one line, so the tab list's own is transparent (the active underline still sits on it) -->
+  <div v-if="place" data-place-row class="flex flex-none items-end justify-between border-b border-outline-gray-1 max-md:flex-col max-md:items-stretch">
+    <TabBar class="min-w-0 flex-1 max-md:w-full" inset list-class="!border-transparent" :tabs="place.tabs" :model-value="place.current" :label="place.label" data-place-tabs @update:model-value="place.set" />
     <component :is="place.end" v-if="place.end" />
   </div>
 </template>

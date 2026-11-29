@@ -5,7 +5,7 @@ import { DUE_PRESETS, EXPIRY_PRESETS, activeCount, canonical, filtersToQuery, or
 const TODAY = '2026-11-15'
 const TASKS = [
   { key: 'area', field: 'area', kind: 'link' }, { key: 'tag', field: 'tag', kind: 'value' },
-  { key: 'priority', field: 'priority', kind: 'link' }, { key: 'goal', field: 'goal', kind: 'value' },
+  { key: 'person', field: 'waiting_on_person', kind: 'link' }, { key: 'goal', field: 'goal', kind: 'value' },
   { key: 'due', field: 'due_date', kind: 'preset', presets: DUE_PRESETS }, { key: 'status', field: 'status', kind: 'value' },
   { key: 'completed_from', field: 'completed_on', kind: 'from' }, { key: 'completed_to', field: 'completed_on', kind: 'to' },
   { key: 'done', kind: 'flag' }, { key: 'archived', kind: 'flag' },
@@ -15,16 +15,16 @@ const VAULT = [{ key: 'holder', field: 'holder', kind: 'link' }, { key: 'type', 
 const clean = (q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined))
 
 test('short parameters become wire filters', () => {
-  const { wire, flags } = queryToFilters({ status: 'Done', area: 'a1', priority: 'none', due: 'overdue', done: '1', open: 'task:x', view: 'table' }, TASKS, TODAY)
-  assert.deepEqual(wire, [['area', '=', 'a1'], ['priority', 'is', 'not set'], ['due_date', '<', TODAY], ['status', '=', 'Done']])
+  const { wire, flags } = queryToFilters({ status: 'Done', area: 'a1', person: 'none', due: 'overdue', done: '1', open: 'task:x', view: 'table' }, TASKS, TODAY)
+  assert.deepEqual(wire, [['area', '=', 'a1'], ['waiting_on_person', 'is', 'not set'], ['due_date', '<', TODAY], ['status', '=', 'Done']])
   assert.deepEqual(flags, { done: true })
 })
 
 test('every existing count link round-trips', () => {
   const links = [
     { status: 'To Review' }, { due: 'today,overdue' }, { due: 'overdue' }, { due: 'today' }, { due: 'week' }, { due: 'none' },
-    { goal: 'p1', done: '1', archived: '1' }, { area: 'none' }, { area: 'a1', priority: 'I' }, { tag: 't1', goal: 'g1' },
-    { status: 'Done', completed_from: '2026-11-09', completed_to: '2026-11-15' }, { status: 'Carried' }, { goal: 'none' },
+    { goal: 'p1', done: '1', archived: '1' }, { area: 'none' }, { area: 'a1', person: 'p1' }, { tag: 't1', goal: 'g1' },
+    { status: 'Done', completed_from: '2026-11-09', completed_to: '2026-11-15' }, { status: 'Dropped' }, { goal: 'none' },
   ]
   for (const q of links) {
     const { wire, flags } = queryToFilters(q, TASKS, TODAY)
@@ -46,12 +46,12 @@ test('a preset is worked out for today, not stored as a date', () => {
 })
 
 test('conditions with no short form go into f, and come back', () => {
-  const wire = [['title', 'like', '%tea%'], ['status', 'in', ['Open', 'Doing']], ['area', '=', 'a1'], ['priority', '!=', 'I'], ['due_date', '>', '2026-12-01']]
+  const wire = [['title', 'like', '%tea%'], ['status', 'in', ['Open', 'Doing']], ['area', '=', 'a1'], ['waiting_on_person', '!=', 'p1'], ['due_date', '>', '2026-12-01']]
   const q = filtersToQuery(wire, { archived: true }, TASKS, TODAY)
   assert.equal(q.area, 'a1')
   assert.equal(q.archived, '1')
   assert.equal(q.status, undefined)
-  assert.deepEqual(JSON.parse(q.f), [['title', 'like', '%tea%'], ['status', 'in', ['Open', 'Doing']], ['priority', '!=', 'I'], ['due_date', '>', '2026-12-01']])
+  assert.deepEqual(JSON.parse(q.f), [['title', 'like', '%tea%'], ['status', 'in', ['Open', 'Doing']], ['waiting_on_person', '!=', 'p1'], ['due_date', '>', '2026-12-01']])
   const back = queryToFilters(clean(q), TASKS, TODAY)
   // operators come back in the filter control's spelling (bug fix 1): "like" as "LIKE"
   const spelt = wire.map(([f, op, v]) => [f, op === 'like' ? 'LIKE' : op, v])

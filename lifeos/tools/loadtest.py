@@ -61,7 +61,7 @@ def seed(rows=100000, users=20, spaces=50, big_share=0.5):
 	permissions.clear_cache()
 
 	ts, day0 = now(), getdate(today())
-	task_cols = ["name", "creation", "modified", "modified_by", "owner", "docstatus", "idx", "space", "title", "status", "priority",
+	task_cols = ["name", "creation", "modified", "modified_by", "owner", "docstatus", "idx", "space", "title", "status",
 		"due_date", "area", "is_archived", "last_touched_on", "completed_on"]
 	index_cols = index.COLUMNS
 	# the columns set 4 added to the index, after the 20 these rows spell out
@@ -101,7 +101,7 @@ def seed(rows=100000, users=20, spaces=50, big_share=0.5):
 				status = "Done" if done else rng.choice(["Open", "Open", "Doing", "Waiting"])
 				due = None if rng.random() < 0.5 else add_days(day, rng.randint(0, 30))
 				archived = 1 if done and age > 90 else 0
-				tasks.append((name, created, created, owner, owner, 0, 0, space, title, status, rng.choice(["I", "II", "III", "IV", ""]),
+				tasks.append((name, created, created, owner, owner, 0, 0, space, title, status,
 					due, area, archived, day, add_days(day, 3) if done else None))
 				idx.append((index.row_name("Life Task", name, "Task"), created, created, owner, owner, 0, 0, "Life Task", name, space,
 					area, also, "", day, title, text, archived, "Task", status, owner) + pad)

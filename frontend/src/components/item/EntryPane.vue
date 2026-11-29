@@ -3,7 +3,7 @@
     <template v-if="e.kind === 'event'">
       <div><div class="mb-1 text-sm-medium text-ink-gray-7">When</div><div class="text-base text-ink-gray-8" data-event-when>{{ when }}</div></div>
       <div v-if="e.description"><div class="mb-1 text-sm-medium text-ink-gray-7">Details</div><div class="whitespace-pre-wrap text-base text-ink-gray-8">{{ e.description }}</div></div>
-      <div class="text-sm text-ink-gray-6">{{ e.from_google ? 'From Google Calendar. Notes stay in Life OS.' : 'Kept on this site.' }}{{ e.repeats ? ' It repeats.' : '' }}{{ e.hidden ? ' Hidden in Life OS.' : '' }}</div>
+      <div class="text-sm text-ink-gray-6">{{ e.from_google ? 'From Google Calendar.' : 'Kept on this site.' }}{{ e.repeats ? ' It repeats.' : '' }}{{ e.hidden ? ' Hidden in Life OS.' : '' }}</div>
       <!-- issue 99: notes are Frappe Comments on the Event; they are never written to Google -->
       <section data-event-notes>
         <div class="mb-1 text-sm-medium text-ink-gray-7">Notes</div>
@@ -23,20 +23,26 @@
             </div>
           </li>
         </ul>
-        <EmptyState v-if="!e.notes.length" line="No notes yet. A note stays here, on this event, and is never sent to Google." data-notes-empty />
+        <EmptyState v-if="!e.notes.length" line="No notes yet. Notes stay in Life OS; Google never sees them." data-notes-empty />
       </section>
     </template>
     <template v-else>
       <div><div class="mb-1 text-sm-medium text-ink-gray-7">Every year on</div><div class="text-base text-ink-gray-8">{{ e.day }} {{ MONTHS[e.month - 1] }}{{ e.year ? `, since ${e.year}` : '' }}</div></div>
       <div><div class="mb-1 text-sm-medium text-ink-gray-7">Kind</div><div class="text-base text-ink-gray-8">{{ e.date_kind }}{{ e.person_name ? ' · ' + e.person_name : '' }}</div></div>
     </template>
-    <div v-if="writable" class="flex flex-wrap items-center gap-2">
-      <!-- issue 100: a key date shows in Year and Month; the star corrects the Brain's judgement and teaches the key-date skill -->
-      <Button v-if="e.kind === 'event'" icon-left="lucide-star" label="Key date" :variant="e.key_date ? 'solid' : 'subtle'" :aria-pressed="!!e.key_date" data-event-key @click="star" />
+    <div v-if="writable" class="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <!-- issue 100: a key date shows in Year and Month; the star corrects the Brain's judgement and teaches the key-date skill. Issue 161: it reads as on or off, with what it means -->
+      <div v-if="e.kind === 'event'" class="flex flex-col items-start gap-1">
+        <Button icon-left="lucide-star" label="Key date" variant="ghost" :class="e.key_date ? 'text-ink-gray-9 [&_svg]:fill-current' : 'text-ink-gray-6'" :aria-pressed="!!e.key_date" data-event-key @click="star" />
+        <div class="px-2 text-sm text-ink-gray-6" data-event-key-line>{{ keyLine }}</div>
+      </div>
       <!-- an event from Google is hidden in Life OS, never deleted: nothing goes to Google (issue 99) -->
       <template v-if="e.kind === 'event' && e.from_google">
-        <Button v-if="!e.hidden" label="Hide in Life OS" data-event-hide @click="hide(1)" />
-        <Button v-else label="Show in Life OS" data-event-show @click="hide(0)" />
+        <div class="flex flex-col items-start gap-1">
+          <Button v-if="!e.hidden" label="Hide here" data-event-hide @click="hide(1)" />
+          <Button v-else label="Show here" data-event-show @click="hide(0)" />
+          <div class="px-2 text-sm text-ink-gray-6">{{ e.hidden ? 'Hidden in Life OS' : 'Stays in Google Calendar' }}</div>
+        </div>
       </template>
       <Button v-else theme="red" label="Delete" data-event-delete @click="remove" />
     </div>
@@ -62,6 +68,9 @@ const draft = ref('')
 const busy = ref(false)
 const writable = computed(() => e.value?.space && store.spaces.find((s) => s.name === e.value.space)?.access === 'Write')
 const when = computed(() => eventWhen(e.value.starts_on, e.value.ends_on, e.value.all_day))
+const keyLine = computed(() => e.value.key_date
+  ? 'Shown on Month and Year' + (['Rule', 'Skill'].includes(e.value.key_date_set_by) ? ' · set automatically' : '')
+  : 'Only on Day and Week')
 const stamp = (at) => dateTime(at)
 async function addNote() {
   const text = draft.value.trim()
@@ -90,6 +99,7 @@ async function star() {
   const on = e.value.key_date ? 0 : 1
   if (await tryCall(() => itemData.calendar.set_key_date({ event: e.value.name, key: on }), on ? 'Marked as a key date.' : 'No longer a key date.') !== undefined) {
     e.value.key_date = !!on
+    e.value.key_date_set_by = 'Owner'
     emit('changed')
   }
 }

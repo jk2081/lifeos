@@ -13,7 +13,6 @@ TITLE_FIELDS = {
 	"Life Area": "area_name", "Life Goal": "title",
 	"Life Person": "full_name", "Life Habit": "title", "Life Note": "title",
 }
-PRIORITY = ["", "I", "II", "III", "IV"]
 
 
 def F(type_, required=False, help="", **kw):
@@ -30,11 +29,11 @@ SCHEMA = {
 	"Task": {
 		"target": "Life Task", "filed": True,
 		"fields": {
-			"title": F("text", True), "priority": F("select", options=PRIORITY, help="I to IV as written in the journal."),
+			"title": F("text", True),
 			"due_date": F("date", help="ISO date. Never invent one."), "status": F("select", options=["Open", "Doing", "Waiting"]),
 			"waiting_on": F("text"), "goal": F("link", doctype="Life Goal"), "source_url": F("text"), "notes_md": F("markdown"), **ORG,
 		},
-		"example": {"title": "Meet Arjun Singh for PMS", "priority": "I", "area": "Money & Legal", "goal": "Money"},
+		"example": {"title": "Meet Arjun Singh for PMS", "area": "Money & Legal", "goal": "Money"},
 	},
 	"Event": {
 		"target": "Event", "filed": False,
@@ -359,7 +358,7 @@ def apply(kind, payload, item) -> tuple:
 
 	if kind == "Task":
 		doc = frappe.get_doc({"doctype": "Life Task", **base, **{k: p.get(k) for k in
-			("title", "priority", "due_date", "status", "waiting_on", "goal", "notes_md")}, **_org(p, space),
+			("title", "due_date", "status", "waiting_on", "goal", "notes_md")}, **_org(p, space),
 			"source_url": p.get("source_url") or item.source_url})
 		doc.status = doc.status or "Open"
 		doc.insert()

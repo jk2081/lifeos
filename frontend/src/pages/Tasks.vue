@@ -5,7 +5,7 @@
     :empty-title="EMPTY[tab] || 'No tasks here.'"
     :empty-hint="tab === 'loops' ? 'Open tasks older than 14 days with no due date gather here.' : tab === 'open' ? 'Type a title in the box above and press Enter, or accept a task proposal in the Inbox.' : ''"
     @loaded="(res) => (today = res.today)">
-    <template #sub><span data-tasks-sub>{{ tab === 'loops' ? 'Open loops: open tasks older than 14 days with no due date. Give each a date, carry it, or drop it.' : `${store.space} · by due date, then priority` }}</span></template>
+    <template #sub><span data-tasks-sub>{{ tab === 'loops' ? 'Open loops: open tasks older than 14 days with no due date. Give each a date, carry it, or drop it.' : `${store.space} · by due date` }}</span></template>
     <template #above>
  <div v-if="embed && tab === 'loops'" class="text-sm text-ink-gray-6" data-tasks-sub>Open loops: open tasks older than 14 days with no due date. Give each a date, carry it, or drop it.</div>
       <TextInput v-if="embed ? embed.writable : canWrite()" v-model="quick" size="md" placeholder="Add a task and press Enter. A date word such as tomorrow or fri sets the due date."
@@ -47,7 +47,6 @@
             <div class="break-words text-base-medium text-ink-gray-9">{{ t.title }}</div>
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-gray-6"><AreaGuess :task="t" :readonly="!canWrite()" /><span>{{ taskMeta(t, today, { withDue: true }) }}</span></div>
             <div class="mt-1.5 flex flex-wrap items-center gap-2">
-              <Badge v-if="t.priority" :label="t.priority" />
               <Select class="relative w-28" size="sm" :model-value="t.status" :options="BOARD" aria-label="Move to" :disabled="!canWrite()" @update:model-value="(v) => move(t, v)" />
             </div>
           </div>
@@ -72,7 +71,7 @@ import { short, startOfWeek, addDays } from '@/lib/dates'
 import { OPEN, taskMeta, taskPill } from '@/lib/tasks'
 import { loadLookups } from '@/lib/lookups'
 import { current, openRef } from '@/lib/pane'
-import { DUE_PRESETS, parseWire } from '@/lib/filterUrl'
+import { DUE_PRESETS } from '@/lib/filterUrl'
 
 // the layout switch. The board is offered on the Open and All tabs only; on the other tabs a remembered board falls back to the list
 const VIEWS = [{ key: 'list', label: 'List', mode: 'feed' }, { key: 'board', label: 'Board', mode: 'custom' }, { key: 'table', label: 'Table', mode: 'table' }]
@@ -84,14 +83,13 @@ const BOARD = ['Open', 'Doing', 'Waiting', 'Done']
 // the short URL parameters of this list, as the count links write them (lib/filterUrl.js)
 const SPEC = [
   { key: 'area', field: 'area', kind: 'link' }, { key: 'goal', field: 'goal', kind: 'link' },
-  { key: 'priority', field: 'priority', kind: 'link' },
   { key: 'due', field: 'due_date', kind: 'preset', label: 'Due', presets: DUE_PRESETS, labels: { overdue: 'overdue', today: 'today', 'today,overdue': 'today and overdue', week: 'this week', none: 'no date' } },
   { key: 'status', field: 'status', kind: 'value' },
   { key: 'completed_from', field: 'completed_on', kind: 'from' }, { key: 'completed_to', field: 'completed_on', kind: 'to' },
   { key: 'archived', kind: 'flag' },
 ]
 const FLAGS = { archived: 'Include archived' }
-const QUICK = ['area', 'goal', 'priority', 'due_date']
+const QUICK = ['area', 'goal', 'due_date']
 const SYNTHETIC = [{ key: '_check', label: '', width: '2rem', place: 'start' }]
 // Inside a record page's tab (the goal page): { screen, fixed: { goal }, active(route) }
 // screen: the remembered view's name (Goals > No goal keeps its own)
@@ -113,7 +111,6 @@ watch(() => [route.query.view, route.query.done], ([v, done]) => {
   if ((v !== 'loops' && !done) || (props.embed && !props.embed.active(route))) return
   const query = { ...route.query, done: undefined }
   if (v === 'loops') Object.assign(query, { view: undefined, status: 'loops' })
-  else if (!query.status) query.f = JSON.stringify([...parseWire(query.f).filter((w) => w[0] !== 'status'), ['status', '!=', 'Carried']])
   router.replace({ query })
 }, { immediate: true })
 
@@ -131,7 +128,7 @@ function dueGroup(t) {
 }
 
 async function fetch({ params: p, tab: t, filters, order_by, fields, summary, start, page_length, view: v }) {
-  const base = { space: props.embed?.space || store.space, area: p.area, priority: p.priority, goal: p.goal, due: p.due,
+  const base = { space: props.embed?.space || store.space, area: p.area, goal: p.goal, due: p.due,
     include_archived: p.archived ? 1 : 0, completed_from: p.completed_from, completed_to: p.completed_to, filters }
   // what each tab asks the server for; under All a status that is not a tab (status=Dropped) is passed as it is
   const status = t === 'open' ? 'open_doing' : t === 'loops' ? 'open' : t === 'all' ? p.status || 'all' : t

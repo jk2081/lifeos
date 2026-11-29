@@ -1,6 +1,5 @@
 <template>
   <section v-if="d && (d.how || d.looks_done || d.status === 'Waiting')" class="flex flex-col gap-3" data-handoff-card>
-    <SectionHead>Handed off</SectionHead>
     <Card v-if="d.looks_done" class="flex flex-col gap-2 !border-outline-green-3 !bg-surface-green-1" data-looks-done>
       <div class="text-base-medium text-ink-gray-9">Looks done: {{ d.looks_done.note || d.who }}</div>
       <div class="flex flex-wrap items-center gap-2">
@@ -9,14 +8,18 @@
         <Button v-if="d.looks_done.item" variant="ghost" label="See the reply" @click="openRef('inbox:' + d.looks_done.item)" />
       </div>
     </Card>
-    <Card class="flex flex-col gap-2">
-      <dl class="flex flex-col gap-1 text-base">
-        <div class="flex gap-3"><dt class="w-28 flex-none text-sm text-ink-gray-6">Waiting on</dt><dd class="min-w-0 break-words text-ink-gray-9" data-handoff-who>{{ d.who }}</dd></div>
-        <div v-if="d.check_by" class="flex gap-3"><dt class="w-28 flex-none text-sm text-ink-gray-6">Look again</dt><dd class="text-ink-gray-9">{{ short(d.check_by, true) }}</dd></div>
-        <div class="flex gap-3"><dt class="w-28 flex-none text-sm text-ink-gray-6">How</dt><dd class="text-ink-gray-9" data-handoff-how>{{ howText }}</dd></div>
-        <div v-if="d.ask" class="flex gap-3"><dt class="w-28 flex-none text-sm text-ink-gray-6">You asked</dt><dd class="min-w-0 break-words text-ink-gray-9" data-handoff-ask>{{ d.ask }}</dd></div>
-      </dl>
-    </Card>
+    <!-- issue 160: one row says who has it and since when; Nudge and Take back sit in it -->
+    <div class="flex flex-col gap-2 rounded-5 border border-outline-amber-1 bg-surface-amber-1 px-4 py-3" data-handoff-row>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div class="min-w-0 flex-1 text-base text-ink-gray-9">Waiting on <span class="text-base-medium" data-handoff-who>{{ d.who }}</span></div>
+        <div v-if="writable && d.status === 'Waiting'" class="flex flex-none items-center gap-1.5">
+          <Button v-if="d.nudges < 2" size="sm" label="Nudge" icon-left="lucide-bell" data-handoff-nudge @click="nudgeNow" />
+          <Button size="sm" variant="ghost" label="Take back" data-handoff-take-back @click="takeBack" />
+        </div>
+      </div>
+      <div class="text-sm text-ink-gray-6" data-handoff-how>{{ sinceText }}</div>
+      <div v-if="d.ask" class="break-words text-sm text-ink-gray-6" data-handoff-ask>You asked: {{ d.ask }}</div>
+    </div>
     <div v-if="d.message" class="flex flex-col gap-2" data-handoff-message>
       <div class="text-sm-medium text-ink-gray-7">{{ d.how === 'sent' ? 'Message sent' : 'Message drafted' }}</div>
       <Textarea v-if="d.how === 'draft' && editing" v-model="text" :rows="6" aria-label="Message" data-handoff-text />
@@ -38,10 +41,6 @@
       <div class="mb-1 text-sm-medium text-ink-gray-7">Replies and nudges</div>
       <Card flush class="!px-4"><Row v-for="(a, i) in d.activity" :key="i" class="!items-center" data-handoff-line><span class="min-w-0 flex-1 break-words text-base text-ink-gray-9">{{ a.text }}</span><span class="flex-none text-sm text-ink-gray-6">{{ short(a.on) }}</span></Row></Card>
     </div>
-    <div v-if="writable && d.status === 'Waiting'" class="flex flex-wrap items-center gap-2">
-      <Button v-if="d.nudges < 2" label="Nudge" icon-left="lucide-bell" data-handoff-nudge @click="nudgeNow" />
-      <Button v-if="d.person" variant="ghost" label="Open their page" @click="openRef('person:' + d.person)" />
-    </div>
   </section>
 </template>
 <script setup>
@@ -51,7 +50,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Button, Textarea, TextInput, toast } from 'frappe-ui'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
-import SectionHead from '@/components/ui/SectionHead.vue'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { confirmDone, nudge, notYet } from '@/lib/handoff'
@@ -65,7 +63,8 @@ const editing = ref(false)
 const text = ref('')
 const phone = ref('')
 const busy = ref(false)
-const howText = computed(() => ({ track: 'Tracking only. Nothing was sent.', draft: d.value.channel === 'whatsapp' ? 'WhatsApp message drafted. You send it.' : 'Email drafted. Not sent yet.', sent: 'Email sent.' }[d.value.how] || 'Waiting on them'))
+const howText = computed(() => ({ track: 'tracked, nothing sent', draft: d.value.channel === 'whatsapp' ? 'WhatsApp drafted, you send it' : 'email drafted, not sent', sent: 'email sent' }[d.value.how] || ''))
+const sinceText = computed(() => ['Since ' + short(d.value.since), howText.value, d.value.check_by ? 'look again ' + short(d.value.check_by) : ''].filter(Boolean).join(' · '))
 
 async function load() {
   const res = await tryCall(() => itemData.tasks.handoff_get({ task: props.task }))
@@ -96,6 +95,9 @@ async function savePhone() {
 function openWhatsapp() {
   window.open(d.value.whatsapp, '_blank', 'noopener,noreferrer')
   toast.info('WhatsApp has the message ready. You send it yourself.')
+}
+async function takeBack() {
+  if (await tryCall(() => itemData.tasks.take_back({ task: props.task }), 'Back on your list.')) { recordChanged('task:' + props.task); emit('changed') }
 }
 async function nudgeNow() { if (await nudge(props.task, d.value.channel || undefined)) await load() }
 onRecordChanged(load)

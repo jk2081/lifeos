@@ -1,6 +1,6 @@
 // Today: Day, Week, Month and Year, the lists' counts, rhythm banners, Reset and the first-run guide.
 // Checks are numbered TODAY.<n> in the order they appear here; `node tools/acceptance.mjs --only=TODAY` runs this file's checks.
-import { DAY_NAMES, PDF, SPACE, WIDTHS, addDays, areaId, areas, base, bench, browser, chatOff, chatOn, check, must, nextWeekday, owner, path, pathOf, plusDays, session, stamp, today } from './context.mjs'
+import { DAY_NAMES, PDF, SPACE, WIDTHS, addDays, areaId, areas, base, bench, browser, chatOff, chatOn, check, must, placeTabsLine, nextWeekday, owner, path, pathOf, plusDays, session, stamp, today } from './context.mjs'
 import { ROW, num, ux, uxArea, uxKit } from './ux.mjs'
 const DAY_SHORT = (d) => DAY_NAMES[new Date(d + 'T12:00:00Z').getUTCDay()].slice(0, 3)
 
@@ -266,7 +266,8 @@ while d <= last:
     must(!(await banner.count()), 'Skip did not hide the banner')
     await pg.reload({ waitUntil: 'networkidle' })
     await settle()
-    must(!(await pg.locator('[data-rhythm-banner]').count()), 'the skipped banner came back on reload')
+    // only the skipped one: the reload is on the real day, which may have a rhythm of its own due (Plan your next 12 weeks on the test site's cycle)
+    must(!(await pg.locator('[data-rhythm-banner][data-banner="review"]').count()), 'the skipped banner came back on reload')
   })
   await s.ctx.close()
 }
@@ -1204,10 +1205,10 @@ print(d.name)`).split('\n').pop()
       await pg.getByRole('button', { name: 'Delete', exact: true }).last().click()
       await pg.locator('[data-notes-empty]').waitFor({ timeout: 8000 })
     })
-    await check('TODAY.51', `${width} px: a Google event offers Hide in Life OS (not red, no Remove); hiding it takes it off the week and Show hidden events brings it back`, async () => {
+    await check('TODAY.51', `${width} px: a Google event offers Hide here (not red, no Remove); hiding it takes it off the week and Show hidden events brings it back`, async () => {
       await open(ev.wedding)
       const hide = pg.locator('[data-event-hide]')
-      must(await hide.count() === 1 && !/red/.test(await hide.getAttribute('class')), 'no plain Hide in Life OS button')
+      must(await hide.count() === 1 && !/red/.test(await hide.getAttribute('class')), 'no plain Hide here button')
       must(await pg.locator('[data-event-delete]').count() === 0 && await pg.getByRole('button', { name: 'Remove' }).count() === 0, 'a Google event can be removed')
       await hide.click()
       await pg.locator('[data-pane]').waitFor({ state: 'detached', timeout: 8000 })
@@ -1238,6 +1239,50 @@ print(d.name)`).split('\n').pop()
         const day = await pg.locator('[data-week-grid] [data-day]').first().boundingBox()
         must(bar.width > day.width * 1.8, `the bar (${bar.width}) does not span two days (${day.width})`)
       }
+    })
+    await check('TODAY.94', `${width} px: an all-day event's Key date is a pressed, non-solid toggle that says "Shown on Month and Year · set automatically"; pressing it says "Only on Day and Week" and the event leaves Month`, async () => {
+      const inMonth = async () => { await s.open(`/life/today/month?mode=calendar&date=${mon}`); await pg.locator('[data-month-grid]').waitFor({ timeout: 10000 }); await settle(); if (phone) { await pg.locator(`[data-month-grid] [data-day="${mon}"] > button`).click(); await settle(); return (await pg.locator('[data-month-list]').innerText()).includes(wedding) ? 1 : 0 } return await pg.locator(`[data-month-grid] [data-ref="event:${ev.wedding}"]`).count() }
+      must(await inMonth() > 0, 'the all-day event is not on Month to begin with')
+      await open(ev.wedding)
+      const key = pg.locator('[data-event-key]')
+      must(await key.getAttribute('aria-pressed') === 'true', 'an all-day event is not a key date')
+      must(!/bg-surface-gray-7|bg-surface-white/.test(await key.getAttribute('class')), 'the key date toggle is the solid variant')
+      must((await pg.locator('[data-event-key-line]').innerText()).trim() === 'Shown on Month and Year · set automatically', 'the line reads ' + await pg.locator('[data-event-key-line]').innerText())
+      await key.click()
+      await pg.locator('[data-event-key][aria-pressed="false"]').waitFor({ timeout: 8000 })
+      must((await pg.locator('[data-event-key-line]').innerText()).trim() === 'Only on Day and Week', 'the off line reads ' + await pg.locator('[data-event-key-line]').innerText())
+      must(await inMonth() === 0, 'the event is still on Month')
+      await open(ev.wedding)  // the owner's choice is final: put it back as it was
+      await pg.locator('[data-event-key]').click()
+      await pg.locator('[data-event-key][aria-pressed="true"]').waitFor({ timeout: 8000 })
+    })
+    await check('TODAY.95', `${width} px: a Google event's button reads Hide here with "Stays in Google Calendar"; hiding takes it off Day and Week and Show here brings it back`, async () => {
+      await open(ev.trip)
+      must((await pg.locator('[data-event-hide]').innerText()).trim() === 'Hide here', 'the button does not read Hide here')
+      must((await pg.locator('[data-pane]').innerText()).includes('Stays in Google Calendar'), 'it does not say it stays in Google')
+      await pg.locator('[data-event-hide]').click()
+      await pg.locator('[data-pane]').waitFor({ state: 'detached', timeout: 8000 })
+      await settle()
+      must(await pg.locator(`[data-week-bar][data-ref="event:${ev.trip}"]`).count() === 0, 'a hidden event is still on the week')
+      await s.open(`/life/today?mode=calendar&date=${tue}`)
+      await settle()
+      must(await pg.locator(`[data-ref="event:${ev.trip}"]`).count() === 0, 'a hidden event is still on the day')
+      await s.open('/life/today/week?mode=calendar')
+      await pg.locator('[data-week-menu]').click()
+      await pg.getByRole('menuitem', { name: 'Show hidden events' }).click()
+      await pg.locator(`[data-ref="event:${ev.trip}"]`).first().click()
+      await settle()
+      must((await pg.locator('[data-pane]').innerText()).includes('Hidden in Life OS'), 'the status does not say Hidden in Life OS')
+      must((await pg.locator('[data-event-show]').innerText()).trim() === 'Show here', 'the button does not read Show here')
+      await pg.locator('[data-event-show]').click()
+      await settle()
+    })
+    await check('TODAY.96', `${width} px: a Google event's pane says Google only in the source line, under Hide here and in the Notes line, and the empty Notes line is "No notes yet. Notes stay in Life OS; Google never sees them."`, async () => {
+      await open(ev.wedding)
+      const text = await pg.locator('[data-pane]').innerText()
+      must((text.match(/Google/g) || []).length <= 3, `Google appears ${(text.match(/Google/g) || []).length} times in the pane`)
+      must(!text.includes('Notes stay in Life OS.\n') || text.includes('No notes yet. Notes stay in Life OS; Google never sees them.'), 'the source line still says Notes stay in Life OS')
+      must((await pg.locator('[data-notes-empty]').innerText()).includes('No notes yet. Notes stay in Life OS; Google never sees them.'), 'the empty Notes line is not the new one')
     })
     if (!phone) await check('TODAY.53', `${width} px: with the drawer open all seven day headers of Week are visible`, async () => {
       await open(ev.mine)
@@ -1985,7 +2030,8 @@ for (const width of WIDTHS) {
       must((await pg.locator('[data-handoff-message]').innerText()).includes('quick nudge on the tax papers'), 'the message is not shown')
       must((await pg.locator('[data-handoff-activity]').innerText()).includes('A reply came in'), 'the reply is not shown')
       must(await pg.locator('[data-handoff-edit]').count() === 1 && await pg.locator('[data-handoff-discard]').count() === 1, 'the draft has no Edit or Discard')
-      must(await pg.locator('[data-task-handoff]').count() === 1, 'the task layer has no Hand off button')
+      must(await pg.locator('[data-handoff-take-back]').count() === 1 && await pg.locator('[data-handoff-row]').count() === 1, 'the hand-off row has no Take back') // this one was nudged twice, so no Nudge
+      must(await pg.locator('[data-task-handoff]').count() === 0, 'a handed-off task still offers the Hand off button')
       await pg.locator('[data-pane-back]').first().click()
       await pg.waitForFunction(() => new URL(location.href).searchParams.get('open') === 'list:waiting', null, { timeout: 10000 })
       await pg.locator('[data-list="waiting"] [data-waiting-row]').first().waitFor({ timeout: 10000 })
@@ -2059,6 +2105,103 @@ t = frappe.get_doc("Life Task", "${task}")
 t.save(ignore_permissions=True)`)
       await pg.locator('[data-pane-title]', { hasText: 'changed' }).waitFor({ timeout: 3000 })
       must((await titleOf()).includes('changed'), 'the pane kept the old title')
+    })
+
+    await check('TODAY.90', `${width} px, light and dark: under the place tabs there is exactly one horizontal line, across the row`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await pg.emulateMedia({ colorScheme: scheme })
+        for (const p of ['/life/today', '/life/today/week', '/life/today/month', '/life/today/year']) {
+          await s.open(p)
+          await placeTabsLine(pg)
+        }
+      }
+      await pg.emulateMedia({ colorScheme: 'light' })
+    })
+
+    await check('TODAY.91', `${width} px, light and dark: the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1, and its text is the darkest (light) or lightest (dark)`, async () => {
+      for (const scheme of ['light', 'dark']) {
+        await pg.emulateMedia({ colorScheme: scheme })
+        await s.open('/life/today?mode=calendar')
+        await pg.locator('[data-mode-switch]').waitFor({ timeout: 15000 })
+        await pg.waitForTimeout(300)
+        const r = await pg.evaluate(() => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 1
+          const cx = cv.getContext('2d', { willReadFrequently: true })
+          const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+          const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+          const opts = [...document.querySelectorAll('[data-mode-option]')].map((e) => ({ on: e.getAttribute('aria-checked') === 'true', bg: lum(rgb(getComputedStyle(e).backgroundColor)), ink: lum(rgb(getComputedStyle(e).color)) }))
+          return opts
+        })
+        const on = r.find((o) => o.on), off = r.find((o) => !o.on)
+        const ratio = (Math.max(on.bg, off.bg) + 0.05) / (Math.min(on.bg, off.bg) + 0.05)
+        must(on && off && ratio >= 1.5, `${scheme}: the chosen option's background is ${ratio.toFixed(2)} to 1 against an unchosen one`)
+        const inks = r.map((o) => o.ink)
+        must(scheme === 'light' ? on.ink === Math.min(...inks) : on.ink === Math.max(...inks), `${scheme}: the chosen option's text is not the ${scheme === 'light' ? 'darkest' : 'lightest'}`)
+      }
+      await pg.emulateMedia({ colorScheme: 'light' })
+    })
+
+    // issue 160: the simpler task card
+    const person = `Kunal I160 ${width}`
+    bench(`if not frappe.db.exists("Life Person", {"space": "${SPACE}", "full_name": "${person}"}):
+    frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${person}", "kind": "Person"}).insert(ignore_permissions=True)`)
+    const statusOf = (t) => owner.api('tasks.get', { task: t }).then((r) => r.status)
+    const makeTask = (name, extra = '') => {
+      const t = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${name}", "status": "Open"${extra}}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+      made.push(t)
+      return t
+    }
+    await check('TODAY.92', `${width} px: the task card has a tick, an editable heading and a status line, and no Title box, Status list, Priority or Delegated to; the tick marks Done and Undo brings it back; ⋯ › Hand off… makes it Waiting on a person and Take back makes it To do`, async () => {
+      const title = `Card ${stamp} ${width}`
+      const t = makeTask(title, `, "due_date": "${addDays(-1)}"`)
+      await s.open(`/life/today?open=task:${t}`)
+      await pg.locator('[data-pane-title]', { hasText: title }).waitFor({ timeout: 15000 })
+      const pane = pg.locator('[data-pane]')
+      const text = await pane.innerText()
+      must(!/Priority|Delegated to|Waiting on \(person\)/.test(text), 'the card still has a gone field: ' + text.slice(0, 300))
+      must((await pane.getByLabel('Status').count()) === 0 && (await pane.getByLabel('Title').count()) === 0, 'the card has a Status list or a Title box')
+      must((await pg.locator('[data-pane-status]').innerText()).startsWith('To do · due'), 'the status line is: ' + await pg.locator('[data-pane-status]').innerText())
+      must((await pane.locator('[data-pane-path]').innerText()).length > 0 && (await pg.locator('[data-task-area]').count()) === 1, 'Filed under is missing')
+      await pg.locator('[data-pane-tick]').click()
+      await pg.waitForFunction(() => /^Done/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Done', 'the tick did not mark it Done')
+      await pg.getByRole('button', { name: 'Undo' }).first().click()
+      await pg.waitForFunction(() => /^To do/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Open', 'Undo did not bring it back')
+      // Hand off from the ⋯ menu
+      await pg.locator('[data-pane-more]').click()
+      await pg.getByRole('menuitem', { name: /Hand off/ }).click()
+      const who = pg.locator('[data-handoff-person]')
+      await who.waitFor({ timeout: 10000 })
+      await who.locator(phone ? '[data-person-open]' : 'button').first().click()
+      const search = phone ? pg.locator('[data-person-search] input, input[data-person-search]').first() : pg.locator('[data-slot="content"] input[data-slot="input"]').last()
+      await search.fill(person)
+      await pg.waitForTimeout(800)
+      await (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: person }).first().click()
+      await pg.getByRole('button', { name: 'Wait on them' }).click()
+      await pg.locator('[data-handoff-row]').waitFor({ timeout: 10000 })
+      must((await pg.locator('[data-handoff-row]').innerText()).includes(`Waiting on ${person}`), 'the card does not say who has it: ' + await pg.locator('[data-handoff-row]').innerText())
+      must((await pg.locator('[data-pane-status]').innerText()).startsWith('Waiting'), 'the status line does not say Waiting')
+      must((await pg.locator('[data-task-handoff]').count()) === 0, 'a handed-off task still offers Hand off…')
+      await pg.locator('[data-handoff-take-back]').click()
+      await pg.waitForFunction(() => /^To do/.test(document.querySelector('[data-pane-status]')?.innerText || ''), null, { timeout: 10000 })
+      must((await statusOf(t)) === 'Open' && (await pg.locator('[data-handoff-row]').count()) === 0 && (await pg.locator('[data-task-handoff]').count()) === 1, 'Take back did not make it To do with a Hand off… button')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+    await check('TODAY.93', `${width} px: the heading is edited in place: Enter saves, and the list row shows the new title`, async () => {
+      const title = `Heading ${stamp} ${width}`
+      const t = makeTask(title, `, "due_date": "${addDays(0)}"`)
+      await s.open(`/life/goals/tasks?view=list&status=all&open=task:${t}&f=${encodeURIComponent(JSON.stringify([['title', 'like', `%${stamp} ${width}%`]]))}`)
+      await pg.locator('[data-pane-title]', { hasText: title }).waitFor({ timeout: 15000 })
+      await pg.locator('[data-pane-title]').click()
+      const box = pg.locator('[data-pane-title-input]')
+      await box.waitFor({ timeout: 5000 })
+      await box.fill(`${title} renamed`)
+      await pg.keyboard.press('Enter')
+      await pg.locator('[data-pane-title]', { hasText: `${title} renamed` }).waitFor({ timeout: 10000 })
+      must((await owner.api('tasks.get', { task: t })).title === `${title} renamed`, 'the title was not saved')
+      await pg.waitForFunction((x) => [...document.querySelectorAll('[data-row]')].some((r) => r.innerText.includes(x) && r.querySelector('[data-ref]')), `${title} renamed`, { timeout: 10000 })
     })
   } finally {
     await s.ctx.close()

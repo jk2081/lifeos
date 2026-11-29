@@ -315,14 +315,15 @@ Every method is whitelisted under `lifeos.api`, checks space membership before i
 
 | Method | Arguments | Does |
 | --- | --- | --- |
-| `tasks.list` | `space=None, status='open', area=None, priority=None, goal=None, include_archived=0, start=0, page_length=50` | Tasks of a space. status: open, done, all, or one status. Sorted by due date, then priority I first. `status=open_doing` leaves Waiting tasks out. `tabs` in the answer counts the tasks on each state tab (open = Open and Doing, loops, Waiting, Done, all) under the same filters. |
+| `tasks.list` | `space=None, status='open', area=None, goal=None, include_archived=0, start=0, page_length=50` | Tasks of a space. status: open, done, all, or one status. Sorted by due date, then creation. `status=open_doing` leaves Waiting tasks out. `tabs` in the answer counts the tasks on each state tab (open = Open and Doing, loops, Waiting, Done, all) under the same filters. |
 | `tasks.get` | `task` |  |
-| `tasks.quick_add` | `text, space=None, area=None, goal=None, due_date=None, priority=None` | Create a task from one line of text. A date word such as "tomorrow" or "fri" at the start or end sets the due date. |
+| `tasks.quick_add` | `text, space=None, area=None, goal=None, due_date=None` | Create a task from one line of text. A date word such as "tomorrow" or "fri" at the start or end sets the due date. |
 | `tasks.set_status` | `task, status, waiting_on=None` | Change a task's status. Done fills completed_on. Waiting needs waiting_on. |
 | `tasks.update` | `task, values` | Change fields of a task. Only task fields a person edits are accepted. |
 | `tasks.confirm_area` | `task, area=None` | Confirm the area the Brain guessed for a task (a task saved without an area gets one, marked `area_guessed` with `area_confidence`), or move it to `area`. Either clears the mark; a move is kept as an area correction in `Life Action Log`. |
-| `tasks.carry_forward` | `task` | Copy an open task into next month's plan, mark the old one Carried and set carried_from. |
+| `tasks.carry_forward` | `task` | Carry an open task to next month: its due date moves to the 1st and it stays To do (the review reads the move from the date's history). |
 | `tasks.open_loops` | `space=None, start=0, page_length=50` | Open tasks older than 14 days with no due date. |
+| `tasks.take_back` | `task` | Take a handed-off (Waiting) task back: it is To do again and nobody is waited on. |
 | `tasks.hand_off` | `person, what=None, check_by=None, how='track', channel='email', task=None, space=None` | Hand something off: a Waiting task with the person and a check date (the one named, else the person's usual days, else 3 working days). `how`: track (nothing sent), draft (a message written for you to send, edit or drop) or send (an email goes at once). Life OS never sends WhatsApp: it returns a link. |
 | `tasks.handoff_get` | `task` | What the task layer shows of a hand-off: the ask, the message, replies and nudges, the WhatsApp link. |
 | `tasks.handoff_edit` · `handoff_send` · `handoff_discard` | `task, text` · `task, text=None` · `task` | Edit a draft, send the drafted email, or drop the draft. |

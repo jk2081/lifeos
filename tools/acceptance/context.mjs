@@ -160,6 +160,18 @@ export async function check(n, title, fn) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${String(n).padStart(2)}. ${t}${note ? '  — ' + note : ''}`)
 }
 export const must = (cond, message) => { if (!cond) throw new Error(message) }
+
+// The place tabs draw one line: of the row, the tab bar and its tab list, exactly one has a bottom border, and it spans the row.
+export async function placeTabsLine(pg) {
+  await pg.locator('[data-place-tabs]').first().waitFor({ timeout: 15000 })
+  const m = await pg.evaluate(() => {
+    const bar = document.querySelector('[data-place-tabs]'), row = document.querySelector('[data-place-row]'), list = bar.querySelector('[role="tablist"]')
+    const w = (el) => { const c = getComputedStyle(el); return parseFloat(c.borderBottomWidth) > 0 && c.borderBottomStyle !== 'none' && !/, 0\)$|transparent/.test(c.borderBottomColor) }
+    return { row: w(row), bar: w(bar), list: w(list), rowWidth: row.getBoundingClientRect().width, view: row.parentElement.getBoundingClientRect().width }
+  })
+  must([m.row, m.bar, m.list].filter(Boolean).length === 1, `lines under the place tabs: row ${m.row}, bar ${m.bar}, list ${m.list}`)
+  must(m.row && m.rowWidth >= m.view - 2, `the one line is not the full-width row (row ${m.row}, ${m.rowWidth} of the column's ${m.view} px)`)
+}
 // Issue 5: when a check fails, every page still open is saved to LIFEOS_FAIL_SHOTS (GitHub Actions uploads the folder)
 export const FAIL_SHOTS = process.env.LIFEOS_FAIL_SHOTS
 export async function failShots(n, dir = FAIL_SHOTS) {

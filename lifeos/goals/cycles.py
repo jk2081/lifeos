@@ -390,15 +390,14 @@ def carry_month_goal(goal_name) -> dict:
 
 
 def carry_task(task_name) -> dict:
-	"""Copy an open task, mark the old one Carried and set carried_from."""
-	old = frappe.get_doc("Life Task", task_name)
-	old.check_permission("write")
-	if old.status in ("Done", "Dropped", "Carried"):
+	"""Carry an open task to next month: only its date moves, to the 1st, and it stays To do. The month's review reads
+	the move from the task's version log (see `api.tasks.carried_between`)."""
+	task = frappe.get_doc("Life Task", task_name)
+	task.check_permission("write")
+	if task.status in ("Done", "Dropped", "Someday"):
 		frappe.throw(_("Only an open task can be carried forward."), title=_("Task is not open"))
-	new = frappe.copy_doc(old)
-	new.update({"status": "Open", "carried_from": old.name, "completed_on": None,
-		"due_date": None, "is_archived": 0, "archived_on": None, "archive_reason": ""})
-	new.insert()
-	old.status = "Carried"
-	old.save()
-	return {"task": new.name}
+	base = max(getdate(task.due_date or today()), getdate(today()))
+	year, month = next_month(base.year, base.month)
+	task.due_date = date(year, month, 1)
+	task.save()
+	return {"task": task.name, "year": year, "month": month, "due_date": str(task.due_date)}

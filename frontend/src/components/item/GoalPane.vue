@@ -58,7 +58,7 @@
       </div>
       <Card flush>
         <Row v-for="t in d.tasks" :key="t.name" :pane="'task:' + t.name" :label="t.title"><div class="min-w-0 flex-1">
-          <div class="break-words text-base-medium" :class="['Done', 'Dropped', 'Carried'].includes(t.status) ? 'text-ink-gray-6 line-through' : 'text-ink-gray-9'">{{ t.title }}</div>
+          <div class="break-words text-base-medium" :class="['Done', 'Dropped'].includes(t.status) ? 'text-ink-gray-6 line-through' : 'text-ink-gray-9'">{{ t.title }}</div>
           <div class="text-sm text-ink-gray-6">{{ t.status }}{{ t.due_date ? ' · due ' + short(t.due_date) : '' }}{{ t.is_archived ? ' · archived' : '' }}</div></div></Row>
         <EmptyState line="No tasks for this goal. Add one below, or file a task under this goal from its pane." v-if="!d.tasks.length" />
         <Row v-if="writable && d.goal.outcome === 'In Progress'"><TextInput v-model="quick" class="flex-1" placeholder="Add a task under this goal" aria-label="Add a task under this goal"

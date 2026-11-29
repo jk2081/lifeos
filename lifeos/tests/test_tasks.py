@@ -1,9 +1,10 @@
 """Tests for tasks."""
 import datetime
 import json
+from unittest import mock
 
 import frappe
-from frappe.utils import add_days, add_to_date, getdate, now_datetime, today
+from frappe.utils import add_days, add_months, add_to_date, get_first_day, getdate, now_datetime, today
 
 from lifeos.library import archive as archive_rules, trash
 from lifeos.review import counts
@@ -41,16 +42,16 @@ class TestDateWords(LifeTestCase):
 
 
 class TestTasks(LifeTestCase):
-	def test_delegated_to_and_waiting_on_person_must_be_a_person_not_a_company(self):
+	def test_waiting_on_person_must_be_a_person_not_a_company(self):
 		linc = self.make("Life Person", full_name="I136 Linc pens", kind="Organisation").name
 		ravi = self.make("Life Person", full_name="I136 Ravi Singh", organisation=linc).name
 		t = self.make("Life Task", title="I136 task").name
-		for field in ("delegated_to", "waiting_on_person"):
-			with self.assertRaises(frappe.ValidationError) as e:
-				tasks.update(t, {field: linc})
-			self.assertIn("Delegate to a person. I136 Linc pens is a company: pick someone there.", str(e.exception))
-			self.assertIn("I136 Ravi Singh", str(e.exception))
-		self.assertEqual(tasks.update(t, {"delegated_to": ravi})["delegated_to"], ravi)
+		with self.assertRaises(frappe.ValidationError) as e:
+			tasks.update(t, {"waiting_on_person": linc})
+		self.assertIn("Delegate to a person. I136 Linc pens is a company: pick someone there.", str(e.exception))
+		self.assertIn("I136 Ravi Singh", str(e.exception))
+		self.assertRaises(frappe.ValidationError, tasks.update, t, {"delegated_to": ravi})  # the field is gone: Hand off is the one way
+		self.assertEqual(tasks.update(t, {"waiting_on_person": ravi})["waiting_on_person"], ravi)
 		self.assertEqual(tasks.update(t, {"status": "Waiting", "waiting_on": "I136 Linc pens"})["waiting_on"], "I136 Linc pens")  # free text may name a company
 
 	def test_quick_add(self):
@@ -65,13 +66,13 @@ class TestTasks(LifeTestCase):
 		goal_cycle = self.make("Life Cycle", title="M4 cycle", start_date=today())
 		goal = self.make("Life Goal", cycle=goal_cycle.name, title="M4 goal")
 		open_goal = self.make("Life Goal", title="M4 open goal", horizon="Long term", area=self.areas["Tea"])
-		a = self.make("Life Task", title="A later IV", due_date=add_days(today(), 9), priority="IV", area=self.areas["Tea"], goal=open_goal.name)
-		b = self.make("Life Task", title="B today II", due_date=today(), priority="II", area=self.areas["Tea"])
-		c = self.make("Life Task", title="C today I", due_date=today(), priority="I", area=self.areas["Money"], also_in=[{"area": self.areas["Tea"]}], goal=goal.name)
+		a = self.make("Life Task", title="A later", due_date=add_days(today(), 9), area=self.areas["Tea"], goal=open_goal.name)
+		b = self.make("Life Task", title="B today", due_date=today(), area=self.areas["Tea"])
+		c = self.make("Life Task", title="C today", due_date=today(), area=self.areas["Money"], also_in=[{"area": self.areas["Tea"]}], goal=goal.name)
 		d = self.make("Life Task", title="D no date", area=self.areas["Personal"])
 		done = self.make("Life Task", title="E done", area=self.areas["Tea"], status="Done")
 		names = [t["name"] for t in tasks.list(space=PRIVATE, page_length=100)["tasks"]]
-		self.assertLess(names.index(c.name), names.index(b.name))  # same day: I before II
+		self.assertLess(names.index(b.name), names.index(c.name))  # same day: the one made first
 		self.assertLess(names.index(b.name), names.index(a.name))
 		self.assertLess(names.index(a.name), names.index(d.name))  # no date last
 		self.assertNotIn(done.name, names)
@@ -79,7 +80,6 @@ class TestTasks(LifeTestCase):
 		self.assertTrue({a.name, b.name, c.name} <= in_tea and d.name not in in_tea)
 		self.assertEqual([t["name"] for t in tasks.list(space=PRIVATE, goal=open_goal.name)["tasks"]], [a.name])
 		self.assertEqual([t["name"] for t in tasks.list(space=PRIVATE, goal=goal.name)["tasks"]], [c.name])
-		self.assertIn(c.name, [t["name"] for t in tasks.list(space=PRIVATE, priority="I")["tasks"]])
 		self.assertIn(done.name, [t["name"] for t in tasks.list(space=PRIVATE, status="done")["tasks"]])
 		self.assertLessEqual(len(tasks.list(space=PRIVATE, page_length=5000)["tasks"]), 100)
 		self.as_user(FAMILY)
@@ -94,13 +94,18 @@ class TestTasks(LifeTestCase):
 		self.assertEqual(out["waiting_on"], "Vivek")
 		self.assertEqual(tasks.set_status(t.name, "Done")["completed_on"], today())
 
-	def test_carry_forward_task(self):
-		t = self.make("Life Task", title="Start RMT newsletter", priority="I", area=self.areas["Tea"], due_date=today())
-		out = tasks.carry_forward(t.name)
-		old = frappe.get_doc("Life Task", t.name)
-		new = frappe.get_doc("Life Task", out["task"])
-		self.assertEqual((old.status, new.status, new.carried_from, new.title, new.priority), ("Carried", "Open", old.name, old.title, "I"))
-		self.assertRaises(frappe.ValidationError, tasks.carry_forward, t.name)  # already carried
+	def test_carry_forward_only_moves_the_date(self):
+		t = self.make("Life Task", title="i160 RMT newsletter", area=self.areas["Tea"], due_date=today())
+		with mock.patch("frappe.in_test", False):  # the version log is off in tests; the month's review reads the move from it
+			out = tasks.carry_forward(t.name)
+		doc = frappe.get_doc("Life Task", t.name)
+		first = add_months(get_first_day(today()), 1)
+		self.assertEqual((doc.status, getdate(doc.due_date), out["task"]), ("Open", first, t.name))
+		self.assertEqual(frappe.db.count("Life Task", {"title": "i160 RMT newsletter"}), 1)  # no copy
+		moved = tasks.carried_between(PRIVATE, today(), today())
+		self.assertIn((t.name, str(first)), [(m["name"], m["to"]) for m in moved])  # the review reads it from the date's history
+		done = self.make("Life Task", title="Already done", status="Done")
+		self.assertRaises(frappe.ValidationError, tasks.carry_forward, done.name)
 
 	def test_open_loops(self):
 		before = today_api.get(space=PRIVATE)["open_loops"]
@@ -649,11 +654,12 @@ class TestListFilters(LifeTestCase):
 		goal = self.make("Life Goal", title="ux1 goal", horizon="Long term", area=self.areas["Tea"])
 		a = self.make("Life Task", title="ux1 b open", goal=goal.name, area=self.areas["Tea"])
 		b = self.make("Life Task", title="ux1 a done", goal=goal.name, area=self.areas["Tea"], status="Done")
-		c = self.make("Life Task", title="ux1 c carried", goal=goal.name, area=self.areas["Tea"], status="Carried")
+		c = self.make("Life Task", title="ux1 c parked", goal=goal.name, area=self.areas["Tea"], status="Someday")
 		get = lambda **f: tasks.list(space=PRIVATE, goal=goal.name, page_length=100, **f)  # noqa: E731
 		self.assertEqual(self.names(get()["tasks"]), {a.name})
 		self.assertEqual(self.names(get(done=1)["tasks"]), {a.name, b.name})
-		self.assertEqual(self.names(get(status="Carried")["tasks"]), {c.name})
+		self.assertEqual(self.names(get(status="Someday")["tasks"]), {c.name})
+		self.assertRaises(frappe.ValidationError, self.make, "Life Task", title="ux1 carried", status="Carried")  # not a status any more
 		# "4 of 10 tasks done" on a goal card: the total equals the list with Show done and archived records
 		card = next(g for g in goals.list(space=PRIVATE, horizon="Long term")["goals"] if g["name"] == goal.name)
 		self.assertEqual(card["tasks_counted"], get(done=1, include_archived=1)["total"])
@@ -819,11 +825,11 @@ class TestViewState(LifeTestCase):
 
 	def test_a_user_reads_and_writes_only_their_own_states(self):
 		views.save("tasks", PRIVATE, {"query": {"status": "Done"}, "view": "table"})
-		views.save("tasks", SHARED, {"query": {"priority": "I"}})
+		views.save("tasks", SHARED, {"query": {"area": "Tea"}})
 		views.save("vault", PRIVATE, {"query": {}})
 		mine = self.mine()
 		self.assertEqual(mine[f"tasks|{PRIVATE}"], {"query": {"status": "Done"}, "view": "table"})
-		self.assertEqual(mine[f"tasks|{SHARED}"]["query"], {"priority": "I"})
+		self.assertEqual(mine[f"tasks|{SHARED}"]["query"], {"area": "Tea"})
 		self.assertEqual(len(mine), 3)
 		# saving again replaces: one row per user, screen and space
 		views.save("tasks", PRIVATE, {"query": {}})
@@ -846,7 +852,7 @@ class TestViewState(LifeTestCase):
 		self.assertRaises(frappe.PermissionError, frappe.get_doc("Life View State", row).check_permission, "write")
 
 		self.as_user(OWNER)
-		self.assertEqual(views.get_all()[f"tasks|{SHARED}"]["query"], {"priority": "I"})  # the family member's save did not touch it
+		self.assertEqual(views.get_all()[f"tasks|{SHARED}"]["query"], {"area": "Tea"})  # the family member's save did not touch it
 
 	def test_agents_have_no_saved_views(self):
 		views.save("tasks", PRIVATE, {"query": {"status": "Done"}})
@@ -897,35 +903,35 @@ class TestStandardFilters(LifeTestCase):
 		self.assertIn("'x'' or ''1''=''1'", crit[0].get_sql(quote_char="`"))  # the quotes are doubled: the value stays one string
 		sql = lambda terms: [(term.get_sql(quote_char="`"), way.name) for term, way in terms]
 		self.assertEqual(sql(order_terms("Life Task", "due_date desc, title asc", t)), [("`due_date`", "desc"), ("`title`", "asc")])
-		self.assertEqual(sql(order_terms("Life Task", "priority desc", t, {"priority": lambda t: [t.creation]})), [("`creation`", "desc")])
+		self.assertEqual(sql(order_terms("Life Task", "title desc", t, {"title": lambda t: [t.creation]})), [("`creation`", "desc")])
 		self.assertEqual(order_terms("Life Task", "", t), [])
 
 	def test_task_filters_operators_and_sort(self):
 		now = getdate(today())
-		a = self.make("Life Task", title="ux2 alpha", priority="I", due_date=add_days(now, 2), area=self.areas["Tea"])
-		b = self.make("Life Task", title="ux2 beta", priority="II", due_date=add_days(now, 9), waiting_on="the bank", status="Waiting")
+		a = self.make("Life Task", title="ux2 alpha", due_date=add_days(now, 2), area=self.areas["Tea"])
+		b = self.make("Life Task", title="ux2 beta", due_date=add_days(now, 9), waiting_on="the bank", status="Waiting")
 		c = self.make("Life Task", title="ux2 gamma")
 		get = lambda **kw: tasks.list(space=PRIVATE, page_length=100, filters=[["title", "like", "ux2"], *kw.pop("f", [])], **kw)  # noqa: E731
 		self.assertEqual(self.names(get()["tasks"]), {a.name, b.name, c.name})
 		self.assertEqual(get()["total"], 3)
-		self.assertEqual(self.names(get(f=[["priority", "=", "I"]])["tasks"]), {a.name})
-		self.assertEqual(self.names(get(f=[["priority", "!=", "I"]])["tasks"]), {b.name, c.name})
-		self.assertEqual(self.names(get(f=[["priority", "in", ["I", "II"]]])["tasks"]), {a.name, b.name})
-		self.assertEqual(self.names(get(f=[["priority", "not in", "I, II"]])["tasks"]), {c.name})
+		self.assertEqual(self.names(get(f=[["status", "=", "Open"]])["tasks"]), {a.name, c.name})
+		self.assertEqual(self.names(get(f=[["status", "!=", "Open"]])["tasks"]), {b.name})
+		self.assertEqual(self.names(get(f=[["status", "in", ["Open", "Waiting"]]])["tasks"]), {a.name, b.name, c.name})
+		self.assertEqual(self.names(get(f=[["status", "not in", "Doing, Waiting"]])["tasks"]), {a.name, c.name})
 		self.assertEqual(self.names(get(f=[["due_date", "is", "not set"]])["tasks"]), {c.name})
 		self.assertEqual(self.names(get(f=[["due_date", "is", "set"]])["tasks"]), {a.name, b.name})
 		self.assertEqual(self.names(get(f=[["waiting_on", "is", "set"]])["tasks"]), {b.name})
 		self.assertEqual(self.names(get(f=[["due_date", ">", str(add_days(now, 5))]])["tasks"]), {b.name})
 		self.assertEqual(self.names(get(f=[["due_date", "between", [str(now), str(add_days(now, 3))]]])["tasks"]), {a.name})
 		self.assertEqual(self.names(get(f=[["title", "not like", "beta"]])["tasks"]), {a.name, c.name})
-		self.assertEqual(self.names(get(f=[["Life Task", "priority", "=", "II"]])["tasks"]), {b.name})
+		self.assertEqual(self.names(get(f=[["Life Task", "status", "=", "Waiting"]])["tasks"]), {b.name})
 		self.assertEqual(self.names(get(f=[["creation", "timespan", "today"]])["tasks"]), {a.name, b.name, c.name})
 		# standard filters narrow the list's own filters: they never widen them, and the space is always applied
 		self.assertEqual(self.names(get(area=self.areas["Tea"])["tasks"]), {a.name})
-		self.assertEqual(self.names(get(status="Waiting", f=[["priority", "=", "II"]])["tasks"]), {b.name})
+		self.assertEqual(self.names(get(status="Waiting", f=[["title", "like", "beta"]])["tasks"]), {b.name})
 		self.assertEqual(get(f=[["space", "=", SHARED]])["total"], 0)
 		self.assertEqual([t["title"] for t in get(order_by="title desc")["tasks"]], ["ux2 gamma", "ux2 beta", "ux2 alpha"])
-		self.assertEqual([t["title"] for t in get(order_by="priority desc, title asc")["tasks"]], ["ux2 gamma", "ux2 beta", "ux2 alpha"])
+		self.assertEqual([t["title"] for t in get(order_by="status desc, title asc")["tasks"]], ["ux2 beta", "ux2 alpha", "ux2 gamma"])
 		self.assertEqual(get(fields=["waiting_on", "modified"])["tasks"][0].keys() >= {"waiting_on", "modified", "title"}, True)
 		s = get(summary={"fields": ["status"], "aggregates": [{"function": "count"}], "order_by": "_aggregate_0 desc", "totals": 1})["summary"]
 		self.assertEqual({r["status"]: r["_aggregate_0"] for r in s["rows"]}, {"Open": 2, "Waiting": 1})
@@ -1253,7 +1259,7 @@ class TestHandOff(LifeTestCase):
 		friday = str(add_days(getdate(today()), (4 - getdate(today()).weekday()) % 7 or 7))
 		out = work.hand_off("Vivek I130", "I130 ITR draft", friday, "track", "email", PRIVATE)
 		doc = frappe.get_doc("Life Task", out["task"])
-		self.assertEqual((doc.status, doc.waiting_on_person, doc.delegated_to, str(doc.check_by), doc.handed_off_how), ("Waiting", self.vivek.name, self.vivek.name, friday, "track"))
+		self.assertEqual((doc.status, doc.waiting_on_person, str(doc.check_by), doc.handed_off_how, str(doc.handed_off_on)), ("Waiting", self.vivek.name, friday, "track", today()))
 		self.assertIn("nothing was sent", out["done"])
 		self.assertEqual(self.google.calls, [])
 		self.assertEqual(frappe.db.count("Life Agent Action", {"space": PRIVATE}), 1)  # only the log of the hand-off itself
@@ -1363,3 +1369,65 @@ class TestHandOff(LifeTestCase):
 		self.assertEqual(sorted(r["name"] for r in handoff.owed(PRIVATE, self.vivek.name)["owe_me"]), sorted([done, late, soon, later]))
 		card = next(c for c in dashboard.get("week", space=PRIVATE)["cards"] if c["key"] == "waiting")
 		self.assertEqual([p["text"] for p in card["parts"]], ["1 late", "1 looks done"])
+
+
+class TestSimpleTaskCardPatch(LifeTestCase):
+	"""Issue 160: Carried is gone as a status, and `delegated_to` becomes a hand-off."""
+
+	def setUp(self):
+		super().setUp()
+		from lifeos.patches.simple_task_card import delegated_to_column
+
+		if not delegated_to_column():  # a site made after the column was dropped (has_column caches, so ask the database)
+			frappe.db.sql_ddl("alter table `tabLife Task` add column `delegated_to` varchar(140)")
+		self.asha = self.make("Life Person", full_name="i160 Asha").name
+
+	def delegate(self, title, status):
+		name = self.make("Life Task", title=title, status=status).name
+		frappe.db.set_value("Life Task", name, "delegated_to", self.asha, update_modified=False)
+		return name
+
+	def test_a_delegated_open_task_becomes_a_tracked_hand_off_and_a_second_run_changes_nothing(self):
+		from lifeos.patches import simple_task_card
+
+		open_task, doing, done = self.delegate("i160 open", "Open"), self.delegate("i160 doing", "Doing"), self.delegate("i160 done", "Done")
+		simple_task_card.execute()
+		for name in (open_task, doing):
+			doc = frappe.get_doc("Life Task", name)
+			self.assertEqual((doc.status, doc.waiting_on_person, doc.waiting_on, doc.handed_off_how),
+				("Waiting", self.asha, "i160 Asha", "track"))
+			self.assertFalse(doc.handed_off_message or doc.handed_off_action or doc.handed_off_thread)  # nothing was sent
+			self.assertEqual(str(doc.handed_off_on), str(doc.modified)[:10])  # no version of the field: since the task's modified
+		kept = frappe.get_doc("Life Task", done)
+		self.assertEqual((kept.status, kept.waiting_on_person, bool(kept.handed_off_how)), ("Done", self.asha, False))
+		before = {n: frappe.db.get_value("Life Task", n, ["status", "waiting_on_person", "handed_off_on", "modified"], as_dict=True) for n in (open_task, doing, done)}
+		simple_task_card.execute()
+		self.assertEqual(before, {n: frappe.db.get_value("Life Task", n, ["status", "waiting_on_person", "handed_off_on", "modified"], as_dict=True) for n in (open_task, doing, done)})
+
+	def test_the_hand_off_is_dated_from_the_version_log_when_it_has_the_change(self):
+		from lifeos.patches import simple_task_card
+
+		name = self.delegate("i160 versioned", "Open")
+		version = frappe.get_doc({"doctype": "Version", "ref_doctype": "Life Task", "docname": name, "data": json.dumps({"changed": [["delegated_to", None, self.asha]]})}).insert(ignore_permissions=True)
+		frappe.db.set_value("Version", version.name, "creation", "2026-11-12 09:00:00")
+		simple_task_card.execute()
+		self.assertEqual(str(frappe.db.get_value("Life Task", name, "handed_off_on")), "2026-11-12")
+
+	def test_every_carried_task_is_to_do_again_and_carried_is_not_a_status(self):
+		from lifeos.patches import simple_task_card
+
+		name = self.make("Life Task", title="i160 carried").name
+		frappe.db.set_value("Life Task", name, {"status": "Carried", "completed_on": today()}, update_modified=False)
+		simple_task_card.execute()
+		self.assertEqual(frappe.db.get_value("Life Task", name, ["status", "completed_on"]), ("Open", None))
+		self.assertNotIn("Carried", frappe.get_meta("Life Task").get_field("status").options.split("\n"))
+		self.assertRaises(frappe.ValidationError, frappe.get_doc({"doctype": "Life Task", "space": PRIVATE, "title": "i160 x", "status": "Carried"}).insert)
+
+	def test_take_back_makes_a_hand_off_to_do_again(self):
+		out = work.hand_off("i160 Asha", "i160 chase", None, "track", "email", PRIVATE)
+		got = tasks.handoff_get(out["task"])
+		self.assertEqual((got["status"], got["since"]), ("Waiting", today()))
+		tasks.take_back(out["task"])
+		doc = frappe.get_doc("Life Task", out["task"])
+		self.assertEqual((doc.status, doc.waiting_on_person, doc.waiting_on, doc.handed_off_how), ("Open", None, None, None))
+		self.assertRaises(frappe.ValidationError, tasks.take_back, out["task"])  # not waiting any more
