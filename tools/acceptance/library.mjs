@@ -1681,3 +1681,29 @@ for (const width of WIDTHS) {
     await s.ctx.close()
   }
 }
+
+// Issue 163: in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>".
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const org = `I163 Acme ${width} ${stamp}`
+  const who = `I163 Rita ${width} ${stamp}`
+  const clean = () => bench(`frappe.set_user("Administrator")
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "I163 % ${width} ${stamp}"]}, pluck="name", order_by="kind asc"): frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)`)
+  try {
+    await check('LIBRARY.60', `${width} px: Everything says "Organisation · 1 person" for an organisation and "Person · <organisation>" for a person who has one`, async () => {
+      bench(`o = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${org}", "kind": "Organisation"}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person", "organisation": o.name, "relation": "Supplier"}).insert(ignore_permissions=True)`)
+      await s.open(`/life/library?q=${encodeURIComponent(`${width} ${stamp}`)}`)
+      await pg.locator('[data-library-everything][data-loaded="1"]').waitFor({ timeout: 10000 })
+      const line = async (t) => (await pg.locator('[data-lib-row]').filter({ has: pg.locator('[data-lib-title]', { hasText: new RegExp(`^${t}$`) }) }).locator('[data-lib-line]').innerText()).trim()
+      const a = await line(org), b = await line(who)
+      must(a === 'Organisation · 1 person', `the organisation reads "${a}"`)
+      must(b === `Person · ${org} · Supplier`, `the person reads "${b}"`)
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+  } finally {
+    clean()
+    await s.ctx.close()
+  }
+}

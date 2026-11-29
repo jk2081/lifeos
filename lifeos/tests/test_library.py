@@ -1045,3 +1045,72 @@ class TestRelayedChat(LifeTestCase):
 		frappe.db.set_value("Life Agent Config", self.cfg.name, "display_name", "Jai's assistant")
 		self.as_user(OWNER)
 		self.assertIn("Jai's assistant · Telegram", [t["title"] for t in chat.threads(space=PRIVATE, q="Telegram")["rows"]])
+
+
+class TestJoinByDomain(LifeTestCase):
+	"""Issue 163: a person with a company address joins the one organisation whose people write from that domain."""
+
+	def setUp(self):
+		super().setUp()
+		from lifeos.library import subjects
+
+		self.subjects = subjects
+		frappe.db.delete("Life Person", {"space": PRIVATE})
+		self.acme = self.make("Life Person", full_name="Acme", kind="Organisation").name
+		self.make("Life Person", full_name="Yara", email="y@acme.example", organisation=self.acme)
+
+	def org_of(self, name):
+		return frappe.db.get_value("Life Person", name, "organisation")
+
+	def test_a_new_person_joins_by_domain_but_not_a_public_or_a_shared_one(self):
+		joined, _ = self.subjects.make_person(PRIVATE, "Xavier", "Person", "x@acme.example")
+		self.assertEqual(self.org_of(joined), self.acme)
+		public, _ = self.subjects.make_person(PRIVATE, "Gita", "Person", "x@gmail.com")
+		self.assertIsNone(self.org_of(public))
+		other = self.make("Life Person", full_name="Beta", kind="Organisation").name
+		self.make("Life Person", full_name="Zed", email="z@beta.example", organisation=other)
+		self.make("Life Person", full_name="Zoe", email="zoe@both.example", organisation=other)
+		self.make("Life Person", full_name="Yan", email="yan@both.example", organisation=self.acme)
+		both, _ = self.subjects.make_person(PRIVATE, "Wally", "Person", "w@both.example")
+		self.assertIsNone(self.org_of(both))
+
+	def test_the_patch_links_the_unlinked_leaves_the_linked_and_runs_twice(self):
+		from lifeos.patches import join_by_domain
+
+		lone = self.make("Life Person", full_name="Prerna", email="p@acme.example").name
+		linked_to = self.make("Life Person", full_name="Other Co", kind="Organisation").name
+		kept = self.make("Life Person", full_name="Kept", email="k@elsewhere.example", organisation=linked_to).name
+		public = self.make("Life Person", full_name="Pub", email="pub@yahoo.in").name
+		join_by_domain.execute()
+		self.assertEqual(self.org_of(lone), self.acme)
+		self.assertEqual(self.org_of(kept), linked_to)
+		self.assertIsNone(self.org_of(public))
+		rows = frappe.get_all("Life Agent Action", filters={"action": "subjects.join"}, pluck="name")
+		join_by_domain.execute()
+		self.assertEqual(frappe.get_all("Life Agent Action", filters={"action": "subjects.join"}, pluck="name"), rows)
+		self.assertEqual(self.org_of(kept), linked_to)
+
+	def test_undo_of_a_domain_link_takes_the_organisation_off(self):
+		from lifeos.tools import actions
+
+		lone = self.make("Life Person", full_name="Prerna", email="p@acme.example").name
+		self.assertEqual(self.subjects.join_by_domain(PRIVATE, lone), self.acme)
+		row = frappe.get_all("Life Agent Action", filters={"action": "subjects.join", "space": PRIVATE}, order_by="creation desc", pluck="name", limit=1)[0]
+		actions.undo(row)
+		self.assertIsNone(self.org_of(lone))
+		self.assertTrue(frappe.db.exists("Life Person", lone))
+
+	def test_everything_says_organisation_and_person_with_theirs(self):
+		rows = {r["title"]: r["line"] for r in everything.list(space=PRIVATE, tab="people")["rows"]}
+		self.assertEqual(rows["Acme"], "Organisation · 1 person")
+		self.assertEqual(rows["Yara"], "Person · Acme")
+
+	def test_a_person_added_in_chat_or_seen_again_joins_and_chat_undo_takes_it_off(self):
+		from lifeos.tools import people as people_tool
+
+		lone = self.make("Life Person", full_name="Seen", email="s@acme.example").name
+		self.subjects.make_person(PRIVATE, "Seen", "Person", "s@acme.example")
+		self.assertEqual(self.org_of(lone), self.acme)
+		out = people_tool._add(PRIVATE, "Chatty", email="c@acme.example")
+		self.assertEqual(out[1]["organisation"], self.acme)
+		self.assertEqual(out[2]["clear"], [["Life Person", out[1]["person"], "organisation"]])

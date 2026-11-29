@@ -4,6 +4,7 @@ from frappe import _
 
 from lifeos import permissions
 from lifeos.library import people as library
+from lifeos.library import subjects
 from lifeos.tools import actions
 
 
@@ -36,6 +37,9 @@ def _add(space: str, name: str, email: str | None = None, company: str | None = 
 		if person.organisation != org.name:
 			person.organisation = org.name
 			person.save()
+	if not org and not person.organisation and person.email:  # no company named: the domain of their address may name one
+		joined = subjects.join_by_domain(space, person.name, log=False)
+		org = frappe.get_doc("Life Person", joined) if joined else None
 	if page:
 		text = page.content_md or ""
 		if f"[[{person.full_name}]]" not in text:

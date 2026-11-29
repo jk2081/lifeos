@@ -1814,3 +1814,10 @@ DocTypes: 51 -> 44 (seven deleted: the journal page, check-in, check-in score, m
 - **The Sources tab also shows on a My notes note** that has a source (it had none before), so a note saved in Chat can be traced too.
 - **Backfill reads each run's tool results** (`chat._done_lines`), and takes the record from the line's `Life Agent Action` (the tool in `params`, the record in `result`). `Life Agent Action` itself holds no run or session, so it cannot give the thread alone. Only writes that made or changed a record count (pages, notes, tasks, people, events); a task Chat finished or handed off is not "made". Undoing an `update_page` leaves the chat in the page's sources (the page did cite that chat).
 - **Fake model:** `tools/fake_openai.py` answers `make page: <title>` with `create_page`; `make task:` now reads the question, not the whole message (it never matched before).
+
+
+## Issue 163
+
+- A person joins an organisation by the domain of their email (`subjects.join_by_domain`) only when exactly one organisation of the space has people at that domain; the match reads the people's own addresses, so no new field or table was needed. Where a person is made or an email from a known sender is seen, a join of an existing person is logged in Activity as `subjects.join` with `clear` Undo; a new person's join goes under the "made" row (its Undo deletes the person) and a person added in Chat under that tool's own Undo.
+- Added `yahoo.in`, `rediff.com` and a few more public domains to `PUBLIC_DOMAINS`.
+- Everything reads "Organisation · n people" and "Person · <organisation> · <relation>" (the organisation comes before the relation).

@@ -46,6 +46,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | Chat finishes, reopens and merges tasks, each with Undo (`finish_task`, `reopen_task`, `merge_tasks`) | `test_agents.TestFlow` | `TODAY.82` |
 | Chat writes a message to a person and sends it only on Send or yes (`message`, `send_message`, `edit_message`; the draft card) | `test_agents.TestMessageDrafts` | `TODAY.83` |
 | What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
+| A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
@@ -400,6 +401,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.56` Everything and People use the shared filter bar; a chosen filter is in the address and survives a reload
 - `LIBRARY.58` Library's place tabs show one line, at 390 and 1440 px in light and dark
 - `LIBRARY.59` a page made in Chat shows Sources 1 as "Chat · date · title" and the row opens that chat in the Drawer, at 390 and 1440 px
+- `LIBRARY.60` in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>", at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` ⋯ › Hand off… opens the same dialog and person picker

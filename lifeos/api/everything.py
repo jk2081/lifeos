@@ -14,7 +14,7 @@ from frappe.query_builder import functions as fn
 from lifeos.review import counts
 from lifeos import permissions
 from lifeos.api.timeline import index_where
-from lifeos.api.utils import area_criterion, count_where, flag, list_query, names_map, page
+from lifeos.api.utils import area_criterion, count_by, count_where, flag, list_query, names_map, page
 from lifeos.api.sources import agent_users
 
 TABS = ("all", "notes", "documents", "people", "chats")
@@ -74,13 +74,21 @@ def _person_rows(space, tab, q, area, goal, source, include_archived, limit):
 	or_filters = None
 	if q:
 		or_filters = [["full_name", "like", _like(q)], ["relation", "like", _like(q)], ["notes_md", "like", _like(q)]]
-	rows = frappe.get_list("Life Person", filters=filters, or_filters=or_filters, fields=["name", "full_name", "relation", "creation", "owner"],
+	rows = frappe.get_list("Life Person", filters=filters, or_filters=or_filters, fields=["name", "full_name", "relation", "creation", "owner", "kind", "organisation"],
 		order_by="creation desc", limit=limit)
 	agents = set(agent_users())
 	if source in ("me", "brain"):
 		rows = [r for r in rows if (r.owner in agents) == (source == "brain")]
 	total = len(rows) if len(rows) < limit else len(frappe.get_list("Life Person", filters=filters, or_filters=or_filters, pluck="name"))
 	return rows, total
+
+
+def _person_line(p, org_counts, org_names) -> str:
+	"""What the row says it is: "Organisation · 2 people", or "Person · <their organisation> · <relation>"."""
+	if p.kind == "Organisation":
+		n = org_counts.get(p.name, 0)
+		return " · ".join(["Organisation", f"{n} person" if n == 1 else f"{n} people"] if n else ["Organisation"])
+	return " · ".join(x for x in ("Person", org_names.get(p.organisation), p.relation) if x)
 
 
 def _decorate(rows):
@@ -162,9 +170,12 @@ def list(space: str | None = None, tab: str | None = "all", q: str | None = None
 	rows = _decorate(idx)
 	for row, r in zip(rows, idx):
 		row["_at"] = str(r.modified)
+	lp = frappe.qb.DocType("Life Person")
+	org_counts = count_by("Life Person", "organisation", [lp.space == space, lp.organisation.isin([p.name for p in people if p.kind == "Organisation"] or [""])])
+	org_names = names_map("Life Person", [p.organisation for p in people if p.organisation], "full_name")
 	for p in people:
 		rows.append({"ref": "person:" + p.name, "doctype": "Life Person", "name": p.name, "kind": "person", "letter": "P", "title": p.full_name,
-			"line": " · ".join(x for x in ("Person", p.relation) if x), "area": None, "area_name": None, "goal": None, "goal_title": None,
+			"line": _person_line(p, org_counts, org_names), "area": None, "area_name": None, "goal": None, "goal_title": None,
 			"date": str(p.creation.date()), "_at": str(p.creation), "sensitive": 0, "by_brain": 1 if p.owner in set(agent_users()) else 0, "expiry": None})
 	rows.sort(key=lambda r: (r["date"] or "", r.pop("_at")), reverse=True)
 	x = frappe.qb.DocType("Life Index")
