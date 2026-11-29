@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Life OS on the phone, simpler: three tabs, one list</title>
+<!-- Simpler phone UX: three tabs (Today, +, Inbox). Today is one list in three groups, no number cards. + is one box that adds a task or asks a question. A task is one screen with one line of when. Inbox is unchanged in idea, fewer words. Dark theme, 390 x 844. Task titles from the live site; times and counts are examples. -->
+<style>
+:root{--t:#EDEDED;--t2:#A3A3A3;--t3:#7C7C7C;--b:#262626;--b2:#3A3A3A;--bg:#242424;--s:#1A1A1A;--page:#0E0E0E;--amber:#E0A33B;--ac:#7CB7FF;--acbg:#1E2430}
+*{box-sizing:border-box}body{margin:0;padding:28px;font-family:Inter,system-ui,sans-serif;color:var(--t);background:#2B2B2B;font-size:16px;width:1760px}
+.wrap{display:flex;gap:26px;align-items:flex-start}
+.lab{font-size:14px;color:#BBB;margin:0 0 10px;width:390px;font-weight:500}
+.ph{width:390px;height:844px;background:var(--page);border-radius:44px;border:8px solid #000;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 6px;font-size:14px;font-weight:600}
+.scr{flex:1;overflow:hidden;padding:6px 20px 0}
+h1{font-size:28px;font-weight:700;margin:6px 0 2px}.sub{font-size:14px;color:var(--t2);margin:0 0 16px}
+.meet{font-size:13px;color:var(--t2);background:var(--s);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.g{font-size:13px;font-weight:600;color:var(--t3);margin:18px 0 2px;text-transform:none}
+.r{display:flex;gap:13px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--b)}
+.tick{flex:none;width:22px;height:22px;border:1.8px solid #8A8A8A;border-radius:50%;margin-top:1px}
+.r .t{flex:1;line-height:1.35}.r .m{font-size:13px;color:var(--t3);margin-top:2px}.r .m.w{color:var(--amber)}
+.tab{display:flex;justify-content:space-around;align-items:center;border-top:1px solid var(--b);padding:10px 30px 28px;background:#121212;font-size:12px;color:var(--t3)}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:3px;width:70px}.tab .i{font-size:21px}.tab .on{color:var(--t)}
+.plus{width:56px!important;height:56px;border-radius:50%;background:var(--t);color:#111;font-size:32px;justify-content:center!important;margin-top:-20px}
+.badge{background:#E5484D;color:#fff;border-radius:999px;font-size:10px;padding:0 5px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1A1A1A;border-radius:24px 24px 0 0;padding:14px 20px 34px;border-top:1px solid var(--b2)}
+.grab{width:40px;height:5px;border-radius:3px;background:#444;margin:0 auto 16px}
+.inp{background:var(--bg);border-radius:14px;padding:14px;font-size:18px;line-height:1.35}
+.cur{display:inline-block;width:2px;height:20px;background:var(--ac);vertical-align:-3px}
+.res{font-size:14px;color:var(--t2);margin:12px 2px 16px;line-height:1.5}.res b{color:var(--t);font-weight:500}
+.row2{display:flex;justify-content:space-between;align-items:center}
+.mic{width:44px;height:44px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:19px}
+.btn{font-size:15px;border-radius:12px;padding:10px 20px;background:var(--bg);color:var(--t);display:inline-block}
+.btn.s{background:var(--t);color:#111}.btn.full{display:block;text-align:center;margin-top:14px}
+.hd{display:flex;justify-content:space-between;padding:4px 0 10px;color:var(--t2);font-size:16px}
+.tt{display:flex;gap:13px;align-items:flex-start;margin:6px 0 8px}.tt h2{font-size:22px;font-weight:700;line-height:1.25;margin:0}
+.when{margin:0 0 18px 35px;font-size:15px;color:var(--t2)}
+.box{background:var(--s);border-radius:14px;padding:14px;margin-bottom:12px;font-size:14px;color:var(--t2);line-height:1.5}
+.box b{color:var(--t);font-weight:500}
+.q{border-bottom:1px solid var(--b);padding:14px 0}
+.q .w{font-size:13px;color:var(--t3);margin-bottom:4px}.q .t{line-height:1.35;margin-bottom:10px}
+.opts{display:flex;gap:8px}.opt{flex:1;text-align:center;font-size:15px;background:var(--bg);border-radius:10px;padding:9px 0}
+.opt.sg{outline:1.5px solid #4A6FA5;color:var(--ac)}
+.small{font-size:13px;color:var(--t3);margin-top:16px}
+</style></head><body>
+<div class="wrap">
+
+<div><p class="lab">1 · Today: one list, three groups, no cards</p>
+<div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>Today</h1><p class="sub">Sunday 29 Nov</p>
+  <div class="meet">15:00 · LifeOS discussion with Deven</div>
+  <div class="g">People waiting on you</div>
+  <div class="r"><span class="tick"></span><div class="t">Confirm and pay the solar repair estimate<div class="m w">Sarwan Rao · 6 days</div></div></div>
+  <div class="r"><span class="tick"></span><div class="t">Send the purchase order for sharpening<div class="m w">Kunal Minotra · 2 days</div></div></div>
+  <div class="g">To do</div>
+  <div class="r"><span class="tick"></span><div class="t">Follow up with Ravi on the trademark<div class="m">10:00 · every Monday</div></div></div>
+  <div class="r"><span class="tick"></span><div class="t">Read the Ghatia visit report</div></div>
+  <div class="g">Check on</div>
+  <div class="r"><span class="tick" style="border-style:dashed"></span><div class="t">Prerna and Anindita: stock ageing review<div class="m">asked 26 Nov · tap to nudge</div></div></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div class="plus">+</div><div><span class="i">⇣</span>Inbox <span class="badge">3</span></div></div>
+</div></div>
+
+<div><p class="lab">2 · + : one box. A task is added; a question is answered</p>
+<div class="ph"><div class="sb"><span>9:42</span><span>●●● ▮</span></div>
+<div class="scr" style="opacity:.3"><h1>Today</h1><p class="sub">Sunday 29 Nov</p><div class="r"><span class="tick"></span><div class="t">Confirm and pay the solar repair estimate</div></div></div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="inp">send PO to Kunal tomorrow 5pm<span class="cur"></span></div>
+  <div class="res">Adds <b>Send PO to Kunal</b> · <b>tomorrow, 17:00</b> · reminder on</div>
+  <div class="row2"><span class="mic">🎙</span><span class="btn s">Add</span></div>
+  <div class="small">Or ask: "what does Foxin owe us?" · "what's waiting on Subhangee?"</div>
+</div>
+</div></div>
+
+<div><p class="lab">3 · A task: tick, one line of when, one main action</p>
+<div class="ph"><div class="sb"><span>9:45</span><span>●●● ▮</span></div>
+<div class="scr">
+  <div class="hd"><span>‹ Today</span><span>⋯</span></div>
+  <div class="tt"><span class="tick" style="margin-top:5px"></span><h2>Send the purchase order for sharpening the Ghillidary segment</h2></div>
+  <div class="when">Today, 17:00 · reminder on ›</div>
+  <div class="box"><b>Kunal Minotra</b> asked for this on 27 Nov.<br>From his email in the Rungamattee digest ›</div>
+  <span class="btn s btn full">Reply to Kunal</span>
+  <div class="small" style="margin-top:22px">Notes</div>
+  <div class="r"><div class="t" style="color:var(--t3)">Add a note…</div></div>
+  <div class="small">Hand off, repeat, move, someday and delete are in ⋯</div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div class="plus">+</div><div><span class="i">⇣</span>Inbox <span class="badge">3</span></div></div>
+</div></div>
+
+<div><p class="lab">4 · Inbox: only what needs you, one tap each</p>
+<div class="ph"><div class="sb"><span>9:44</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>Inbox</h1><p class="sub">3 to decide · 18 sorted for you</p>
+  <div class="q"><div class="w">Sanjib Das, email</div><div class="t">Asks Tania to confirm the laminates reached Ahmedabad. Who needs to act?</div>
+    <div class="opts"><span class="opt">Me</span><span class="opt">Them</span><span class="opt sg">No one</span></div></div>
+  <div class="q"><div class="w">Dipak Agarwal, email</div><div class="t">Clapgrow quotation for IRDA compliance. Who needs to act?</div>
+    <div class="opts"><span class="opt">Me</span><span class="opt sg">Them</span><span class="opt">No one</span></div></div>
+  <div class="q"><div class="w">accounts@depenning.com</div><div class="t">Save "Accounts Team (Depenning)" to your people?</div>
+    <div class="opts"><span class="opt">Save</span><span class="opt">No</span></div></div>
+  <div class="small">See the 18 sorted for you ›</div>
+</div>
+<div class="tab"><div><span class="i">☀</span>Today</div><div class="plus">+</div><div class="on"><span class="i">⇣</span>Inbox <span class="badge">3</span></div></div>
+</div></div>
+
+</div>
+</body></html>
