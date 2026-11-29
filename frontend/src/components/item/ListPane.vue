@@ -22,6 +22,20 @@
           </Card>
         </section>
       </div>
+      <div v-else-if="data.groups && data.rows.length" class="flex flex-col gap-4" data-kind-list>
+        <section v-for="g in data.groups" :key="g.key" :data-kind-group="g.key">
+          <SectionHead :count="data.rows.filter((r) => r.group === g.key).length">{{ g.label }}</SectionHead>
+          <Card flush class="!px-4">
+            <Row v-for="r in data.rows.filter((x) => x.group === g.key)" :key="r.ref" :pane="r.ref" :label="r.title" class="!items-center" :class="data.rows.indexOf(r) === active && '!bg-surface-gray-2'"
+              data-list-row :data-ref="r.ref" @click.capture="remember(r)">
+              <div class="min-w-0 flex-1">
+                <div class="break-words text-base text-ink-gray-9">{{ r.title }}</div>
+                <div v-if="r.sub" class="text-sm text-ink-gray-6">{{ r.sub }}</div>
+              </div>
+            </Row>
+          </Card>
+        </section>
+      </div>
       <Card v-else flush class="!px-4">
         <template v-for="(r, i) in data.rows" :key="r.ref + i">
           <WaitingRow v-if="r.task && kind.startsWith('waiting')" :r="r" :active="i === active" @open="remember" @changed="load" />
@@ -100,7 +114,7 @@ async function load() {
   data.value = res
   loaded.value = true
   paneNav.rows = (res.rows || []).map((r) => r.ref).filter((r) => /^[a-z]+:/.test(r))  // j and k in a record opened from this list step through its rows
-  emit('meta', { title: res.title, kind: 'List', fullPage: FULL[kind.value] || undefined })
+  emit('meta', { title: res.title, kind: 'List', fullPage: res.full_page || FULL[kind.value] || undefined })
 }
 // the row opened last, so Back finds it marked again
 const remember = (r) => { active.value = rowOf[props.name] = data.value.rows.findIndex((x) => x.ref === r.ref) }

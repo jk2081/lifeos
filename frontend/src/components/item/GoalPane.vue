@@ -12,7 +12,7 @@
       <div class="contents" data-pane-goal-area><Pick :model-value="info.goal.area || null" :options="areaOptions()" placeholder="area" :disabled="!writable" @update:model-value="(v) => saveFiling({ area: v || null })" /></div>
       <Badge v-for="a in info.goal.also_in" :key="a" size="lg" data-pane-also-in>also in {{ areaName(a) }}
         <template v-if="writable" #suffix><Button class="!size-4" size="sm" variant="ghost" icon="lucide-x" :label="'Remove also in ' + areaName(a)" @click="saveFiling({ also_in: info.goal.also_in.filter((x) => x !== a) })" /></template></Badge>
-      <div v-if="writable" class="contents" data-pane-add-also-in><Pick :model-value="null" :options="areaOptions().filter((o) => o.value !== info.goal.area && !info.goal.also_in.includes(o.value))" placeholder="+ also in"
+      <div v-if="writable" class="contents" data-pane-add-also-in><Pick :model-value="null" :options="areaOptions().filter((o) => o.value !== info.goal.area && !info.goal.also_in.includes(o.value))" placeholder="also in"
         :clearable="false" @update:model-value="(v) => saveFiling({ also_in: [...info.goal.also_in, v] })" /></div>
     </div>
     <!-- what this goal serves and what serves it (UX fixes, set 6) -->

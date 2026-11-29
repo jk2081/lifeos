@@ -464,7 +464,7 @@ def get(item: str):
 			p["exists"] = bool(frappe.db.exists(p.created_doctype, p.created_name))
 	out["proposals"] = props
 	out["context"] = space_context(doc.space)
-	out["summary"] = asks.stored(doc)  # issue 118: the summary as data (To act on, Updates, Reports), None for an older item
+	out["summary"] = asks.with_became(asks.stored(doc))  # issue 118: the summary as data (To act on, Updates, Reports), None for an older item
 	return out
 
 

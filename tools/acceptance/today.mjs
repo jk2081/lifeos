@@ -1643,7 +1643,8 @@ for (const width of WIDTHS) {
       for (const b of labels) must(b.l >= 0 && b.r <= vw, `"${b.t}" is clipped`)
       const dayNo = Number(today.slice(8))
       const days = await pg.locator('[data-ruler-days] [data-ruler-label]').allInnerTexts()
-      must(days.some((t) => t.startsWith(DAY_SHORT(today)) && t.endsWith(String(dayNo))), `today's label is not "Thu 26" style: ${days}`)
+      // issue 169: today's label is "Thu 26", or just "26" when the weekday does not fit beside its neighbours
+      must(days.some((t) => (t === String(dayNo) || t === `${DAY_SHORT(today)} ${dayNo}`)), `today's label is neither "Thu 26" nor "26": ${days}`)
       const months = await pg.locator('[data-ruler-months] [data-ruler-label]').allInnerTexts()
       if (phone) must(days.length === 1 && months.length === 1, `a phone labels ${days.length} days and ${months.length} months`)
       else must(days.length === 5 && months.length === 3, `the labels are ${days} and ${months}`)
@@ -2252,8 +2253,136 @@ print(t.name)`).split('\n').pop()
       await row(plain).locator('[data-plate-star]').click() // the star comes off again
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
+    // issue 167: a Most active row opens the week with that person: the records it counted, by kind, and the header opens their page
+    await check('TODAY.99', `${width} px: Week › Overview: a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page`, async () => {
+      const who = `Tea I167 ${width} ${stamp}`
+      const out = bench(`p = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person"}).insert(ignore_permissions=True)
+names = []
+for i in range(9):
+    t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "I167 task %s ${stamp} ${width}" % i, "status": "Open"}).insert(ignore_permissions=True)
+    names.append(t.name)
+    for _ in range(2):  # a record linked twice counts once
+        frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Task", "from_name": t.name, "to_doctype": "Life Person", "to_name": p.name, "link_text": "x", "origin": "Brain"}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Sender Sighting", "from_name": "none", "to_doctype": "Life Person", "to_name": p.name, "link_text": "x", "origin": "Brain"}).insert(ignore_permissions=True)
+print(p.name + " " + " ".join(names))`).split('\n').pop().split(' ')
+      const [person, ...tasks] = out
+      made.push(...tasks)
+      await s.open('/life/today/week')
+      const r = pg.locator('[data-dash-panel][data-panel="active"] [data-dash-row]').filter({ hasText: who })
+      await r.waitFor({ timeout: 15000 })
+      must((await r.innerText()).includes('9 tasks'), 'the row does not say 9 tasks: ' + await r.innerText())
+      await r.click()
+      const pane = pg.locator('[data-pane]')
+      await pane.locator('[data-pane-title]', { hasText: `${who} · this week` }).waitFor({ timeout: 10000 })
+      await pane.locator('[data-kind-group="tasks"]').waitFor({ timeout: 10000 })
+      must((await pane.locator('[data-kind-group="tasks"] [data-list-row]').count()) === 9, 'the Tasks group does not hold the 9 tasks')
+      must((await pane.locator('[data-kind-group]').count()) === 1, 'a kind other than Tasks is listed')
+      must((await pane.locator('[data-pane-full]').getAttribute('href') || '').includes(person), 'the header does not open the person\'s page')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+    // issue 168: a task made from a digest line names the sender's email and the digest, and the links land on the email and on the line
+    await check('TODAY.100', `${width} px: a task from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email, the digest link opens the digest on that line, tinted, and Back returns to the task`, async () => {
+      const out = JSON.parse(bench(`import json
+frappe.set_user("Administrator")
+from lifeos.brain import asks
+raw = "\\n".join(f"- Email {n}: a message from someone about thing {n}" for n in range(1, 10))
+item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "Rungamattee I168 ${width} ${stamp} email digest", "source_type": "Email Digest", "status": "Done",
+  "raw_text": "## Mail\\n" + raw, "received_on": frappe.utils.now_datetime(), "sender": "d168-${width}-${stamp}@x.example"}).insert(ignore_permissions=True)
+s = asks.apply(item, {"line": "9 emails", "to_act_on": [
+  {"who": "Arijit Chatterjee", "what": "sends the KYC form", "source": "Email 2", "route": "plate"},
+  {"who": "Kunal Minotra (Rungamattee)", "what": "asks for your Purchase Order", "source": "Email 6", "route": "plate"},
+  {"who": "Ravi Singh", "what": "wants payment confirmation", "source": "Email 8", "route": "plate"}]})
+print(json.dumps({"item": item.name, "task": s["to_act_on"][1]["task"]}))`).split('\n').pop())
+      made.push(out.task)
+      await s.open(`/life/today?open=task:${out.task}`)
+      const from = pg.locator('[data-pane] [data-task-from-email]')
+      await from.waitFor({ timeout: 15000 })
+      const text = (await from.innerText()).replace(/\s+/g, ' ')
+      must(/^From Kunal Minotra's email, .* · in the Rungamattee I168 .* digest$/.test(text), 'the from-line says: ' + text)
+      await from.locator('[data-from-email]').click()
+      await pg.locator(`[data-pane][data-pane-ref="inbox:${out.item}#email=6"]`).waitFor({ timeout: 10000 })
+      const mail = pg.locator('[data-pane] [data-digest-item][data-email="6"]')
+      await mail.waitFor({ timeout: 10000 })
+      await pg.waitForFunction(() => document.querySelector('[data-digest-item][data-email="6"]')?.hasAttribute('data-landed'), null, { timeout: 5000 })
+      await pg.locator('[data-pane-back]').click()
+      await pg.locator(`[data-pane][data-pane-ref="task:${out.task}"]`).waitFor({ timeout: 10000 })
+      await pg.locator('[data-pane] [data-from-digest]').click()
+      await pg.locator(`[data-pane][data-pane-ref="inbox:${out.item}#line=2"]`).waitFor({ timeout: 10000 })
+      const line = pg.locator('[data-pane] [data-summary-line-row="act"][data-line="2"]')
+      await line.waitFor({ timeout: 10000 })
+      await pg.waitForFunction(() => document.querySelector('[data-summary-line-row][data-line="2"]')?.hasAttribute('data-landed'), null, { timeout: 5000 })
+      must(await line.isVisible() && (await line.boundingBox()).y < (await pg.evaluate(() => window.innerHeight)), 'the line is not in view')
+      await pg.waitForFunction(() => !document.querySelector('[data-summary-line-row][data-line="2"]')?.hasAttribute('data-landed'), null, { timeout: 6000 }) // the tint fades
+      await pg.locator('[data-pane-back]').click()
+      await pg.locator(`[data-pane][data-pane-ref="task:${out.task}"]`).waitFor({ timeout: 10000 })
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
   } finally {
     await s.ctx.close()
+    bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
+  }
+}
+
+// Today at narrow widths (issue 169): the ruler thins its labels, the place tabs never scroll, the add-also-in picker has one plus.
+{
+  const NARROW = [1440, 900, 760, 560, 390]
+  const sessions = {}
+  const made = []
+  try {
+    const title = `Narrow ${stamp}`
+    const task = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${title}", "status": "Open"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+    made.push(task)
+    const at = async (width, path) => {
+      sessions[width] ||= await session('owner@lifeos.test', width)
+      const pg = sessions[width].page
+      await sessions[width].open(path)
+      return pg
+    }
+    await check('TODAY.101', `at ${NARROW.join(', ')} px (the Drawer open where it docks) no two ruler labels overlap, and today's label is always shown`, async () => {
+      for (const width of NARROW) {
+        for (const path of ['/life/today/week?mode=calendar', `/life/today/week?mode=calendar&open=task:${task}`]) {
+          const pg = await at(width, path)
+          await pg.locator('[data-ruler] [data-today]').first().waitFor({ timeout: 15000 })
+          await pg.waitForTimeout(300)
+          const boxes = await pg.evaluate(() => [...document.querySelectorAll('[data-ruler] [data-ruler-label]')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, top: r.top, bottom: r.bottom } }))
+          must(boxes.length >= 2, `${width} px: only ${boxes.length} labels`)
+          for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j]
+            must(a.r <= b.l || b.r <= a.l || a.bottom <= b.top || b.bottom <= a.top, `${width} px: "${a.t}" and "${b.t}" overlap`)
+          }
+          must(await pg.locator('[data-ruler-days] [data-today] [data-ruler-label], [data-ruler-days] [data-today] ~ [data-ruler-label]').count() >= 1, `${width} px: today has no label`)
+        }
+      }
+    })
+    await check('TODAY.102', `at ${NARROW.join(', ')} px the place-tab row has no horizontal scroll and Day, Week, Month and Year are all visible`, async () => {
+      for (const width of NARROW) {
+        for (const path of ['/life/today/week?mode=calendar', `/life/today/year?mode=calendar&open=task:${task}`]) {
+          const pg = await at(width, path)
+          await pg.locator('[data-place-tabs]').waitFor({ timeout: 15000 })
+          await pg.waitForTimeout(300)
+          const r = await pg.evaluate(() => {
+            const tabs = document.querySelector('[data-place-tabs]'), row = document.querySelector('[data-place-row]')
+            const inRow = (e) => { const b = e.getBoundingClientRect(), t = row.getBoundingClientRect(); return b.width > 0 && b.left >= t.left - 1 && b.right <= t.right + 1 }
+            return { sw: tabs.scrollWidth, cw: tabs.clientWidth, rsw: row.scrollWidth, rcw: row.clientWidth,
+              seen: ['day', 'week', 'month', 'year'].map((v) => { const e = tabs.querySelector(`[data-tab="${v}"]`); return e && inRow(e) }) }
+          })
+          must(r.sw <= r.cw && r.rsw <= r.rcw, `${width} px: the tabs scroll (${r.sw} > ${r.cw})`)
+          must(r.seen.every(Boolean), `${width} px: a tab is cut off or missing: ${r.seen}`)
+        }
+      }
+    })
+    await check('TODAY.103', `the task pane's add-also-in control reads "also in" with one plus`, async () => {
+      const pg = await at(1440, `/life/today?open=task:${task}`)
+      const pick = pg.locator('[data-pane] button', { hasText: /^\s*also in\s*$/ }).first()
+      await pick.waitFor({ timeout: 15000 })
+      must((await pick.innerText()).trim() === 'also in', 'the text is ' + (await pick.innerText()))
+      const html = await pick.innerHTML()
+      must((html.match(/lucide-plus|<svg/g) || []).length <= 2 && !/lucide-plus.*lucide-plus/s.test(html) && !(await pick.innerText()).includes('+'), 'more than one plus: ' + html.slice(0, 300))
+      must(/plus/.test(html) || await pick.locator('svg').count() >= 1, 'no plus icon: ' + html.slice(0, 300))
+    })
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
     bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
   }
 }

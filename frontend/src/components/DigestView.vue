@@ -1,10 +1,10 @@
 <template>
-  <div class="flex flex-col gap-4" data-digest>
+  <div ref="root" class="flex flex-col gap-4" data-digest>
     <section v-for="(s, i) in sections" :key="i" :data-digest-section="s.title">
       <SectionHead v-if="s.title">{{ s.title }} <span class="text-sm font-normal text-ink-gray-6">{{ s.items.length || '' }}</span></SectionHead>
       <Md v-if="s.intro" :text="s.intro" />
       <ul v-if="s.items.length" class="flex flex-col divide-y divide-outline-gray-1 rounded-5 border border-outline-gray-2">
-        <li v-for="(it, j) in s.items" :key="j" class="flex flex-wrap items-start gap-2 px-3 py-2" data-digest-item>
+        <li v-for="(it, j) in s.items" :key="j" class="flex flex-wrap items-start gap-2 px-3 py-2" data-digest-item :data-email="it.n || undefined" :aria-label="it.n ? `Email ${it.n}` : undefined">
           <Md class="min-w-0 flex-1 basis-[240px]" :text="it.text" />
           <Button v-for="(u, k) in it.gmail" :key="k" size="sm" icon-left="lucide-mail" label="Open in Gmail" data-open-gmail @click="open(u)" />
           <Button v-if="it.file" size="sm" variant="subtle" :label="filed[it.file] ? 'Filed · Open' : 'File it'" :loading="busy === it.file" data-file-mail @click="fileIt(it.file)" />
@@ -18,7 +18,8 @@ import SectionHead from '@/components/ui/SectionHead.vue'
 import { openRef } from '@/lib/pane'
 // An email digest as headed lists: each section (Needs your attention, Waiting on others, Dates and deadlines, FYI from
 // people, Company information, Left out) is a heading with its items, and each item's Gmail link is an "Open in Gmail" button.
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { atNumber, land } from '@/lib/landing'
 import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { brainData } from '@/data/brain'
@@ -26,7 +27,7 @@ import { errorText } from '@/lib/api'
 import { Button } from 'frappe-ui'
 import Md from './Md.vue'
 
-const props = defineProps({ text: { type: String, default: '' } })
+const props = defineProps({ text: { type: String, default: '' }, at: { type: String, default: '' } })
 const GMAIL = /\[([^\]]*)\]\((https:\/\/mail\.google\.com\/[^)\s]+)\)|(https:\/\/mail\.google\.com\/[^\s)]+)/g
 const FILE = /\[File it\]\(lifeos-file:([^)\s]+)\)/
 function item(raw) {
@@ -54,8 +55,12 @@ const sections = computed(() => {
     if (!cur.items.length) cur.intro += line + '\n'
   }
   if (cur.title || cur.intro.trim() || cur.items.length) out.push(cur)
-  return out.map((s) => ({ ...s, items: s.items.map(item) }))
+  let n = 0 // an email's number, as the summary cites it ("Email 6"): the items outside Left out, in order
+  return out.map((s) => ({ ...s, items: s.items.map((raw) => ({ ...item(raw), n: /left out/i.test(s.title) ? 0 : ++n })) }))
 })
+// a layer opened at an email (`#email=6`) lands on it
+const root = ref(null)
+onMounted(() => { const n = atNumber(props.at, 'email'); if (n) nextTick(() => land(root.value?.querySelector(`[data-email="${n}"]`))) })
 // "File it": the owner says keep this thread. It becomes a Brain item (the same one when filed again) with a link back to Gmail.
 const router = useRouter()
 const filed = reactive({})

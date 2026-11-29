@@ -22,15 +22,16 @@
     </div>
   </PageHeader>
   <!-- a place's tabs (Plan, Library) under the header of whichever screen is open in it; the row draws the one line, so the tab list's own is transparent (the active underline still sits on it) -->
-  <div v-if="place" data-place-row class="flex flex-none items-end justify-between border-b border-outline-gray-1 max-md:flex-col max-md:items-stretch">
-    <TabBar class="min-w-0 flex-1 max-md:w-full" inset list-class="!border-transparent" :tabs="place.tabs" :model-value="place.current" :label="place.label" data-place-tabs @update:model-value="place.set" />
+  <div v-if="place" ref="row" data-place-row :data-wrapped="wrapped || undefined" class="flex flex-none flex-wrap items-end justify-between border-b border-outline-gray-1 max-md:flex-col max-md:items-stretch">
+    <TabBar class="max-w-full flex-none max-md:w-full" inset list-class="!border-transparent" :tabs="place.tabs" :model-value="place.current" :label="place.label" data-place-tabs @update:model-value="place.set" />
     <component :is="place.end" v-if="place.end" />
   </div>
 </template>
 <script setup>
 // The header of a screen: frappe-ui's PageHeader with the path (issue 83) as Breadcrumbs and a back button, its title, the page's
 // area as a removable chip, the count of what a list matches, a line of context, and the screen's actions.
-import { computed, inject, watchEffect } from 'vue'
+import { computed, inject, nextTick, ref, watchEffect } from 'vue'
+import { useElementSize, useResizeObserver } from '@vueuse/core'
 import { Badge, Breadcrumbs, Button, PageHeader, PageHeaderTitle } from 'frappe-ui'
 import AskBox from './ask/AskBox.vue'
 import TabBar from './TabBar.vue'
@@ -42,6 +43,25 @@ const props = defineProps({ title: String, sub: String, path: Array, count: { ty
 // Plan and Library provide their tabs ({ tabs, current, set, label }); any screen open in them shows the tabs under its header
 const placeTabs = inject('placeTabs', null)
 const place = computed(() => (placeTabs ? placeTabs.value : null))
+// When the tabs and the mode switch do not both fit on one line, the switch moves to its own line under the tabs, at full width (issue 169): the row never scrolls sideways.
+// The switch's width is read while it sits beside the tabs; once it is wrapped it is as wide as the row, so the last width read is kept.
+const row = ref(null)
+const { width: rowWidth } = useElementSize(row)
+const wrapped = ref(false)
+let endWidth = 0
+async function measure() {
+  const el = row.value
+  if (!el) return
+  const tabs = el.querySelector('[data-tab-bar] [role="tablist"]')
+  const end = el.querySelector('[data-mode-row] [data-mode-switch]')
+  if (!tabs) return
+  if (end && !wrapped.value) endWidth = end.getBoundingClientRect().width
+  const last = wrapped.value
+  wrapped.value = !!end && tabs.scrollWidth + endWidth + 28 > el.clientWidth
+  if (wrapped.value !== last) await nextTick()
+}
+useResizeObserver(row, measure)
+watchEffect(() => { rowWidth.value; place.value; nextTick(measure) })
 const crumbs = computed(() => (props.path?.length ? trailOf(props.path, props.title || '').map((p) => (p.to ? { label: p.label, route: p.to } : p)) : []))
 const parent = computed(() => props.path[props.path.length - 1])
 // the browser tab's title is the path in reverse; a place's own page is its title

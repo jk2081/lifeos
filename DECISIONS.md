@@ -1833,3 +1833,21 @@ DocTypes: 51 -> 44 (seven deleted: the journal page, check-in, check-in score, m
 - **The re-sort (item 6) is `lifeos.brain.asks.resort`, kept out of `patches.txt`** so migrate never runs it; it makes one Route question for each open Waiting task made from a capture and not handed off (guess: `for` when the title starts with the sender, else `copied`) and changes nothing until answered. Run: `bench --site <site> execute lifeos.brain.asks.resort`.
 - Phone and today checks that read Day's Needs you card now read Week's (`PHONE.14`) or the Due today card (`PHONE.16`).
 
+## Issue 167
+
+- **Most active counts distinct records of five kinds, once each.** `most_active` reads `Life Link` rows to people and companies made in the period, keeps only `Life Inbox Item`, `Life Task`, `Event`, `Life Note` and `Life Chat Log`, and counts each record once per person. A company also gets its people's records (by `Life Person.organisation`), each once. Sender sightings, proposals and every other doctype are never counted and there is no "items" catch-all. An archived or unreadable record is not counted.
+- **A "Captures" group besides Emails.** The issue names Emails, Tasks, Meetings, Notes and pages and Chats. A capture that is not an email (voice note, photo, upload…) has no home there, so the list has a sixth group, Captures, after Emails; the count line words it by `source_type` ("1 voice note").
+- **`active-with:<person>` is a list kind; the header link is `full_page` from the list.** `ListPane` shows `groups` (kind sections) when a list sends them and uses the list's own `full_page` for "Open full page". Events open as `event:<name>`.
+
+## Issue 168
+
+- **The task's line and email are read from the link the Brain already makes, not stored twice.** A digest's summary keeps, for each To act on line, the task it made (`line.task`) and the email it cites (`line.source`, "Email 6"). `asks.task_source` finds the line whose `task` is the task, so the line number (counted from 1) and the email number come from there, and there is no new field on `Life Task` and no patch. A task made before this still finds its line, because the summary was always kept; a task whose item has no summary line gets the digest alone ("who" empty, so the from-line reads as before).
+- **`#line=<n>` and `#email=<n>` ride on the layer.** A Drawer layer is `inbox:<item>#line=3`; `parseRef` splits it into `name` (the record), `at` (what follows #) and `ref` (both, so a reload rebuilds the layer). Numbers count from 1, like "Email 6". An email layer opens the Emails tab by itself. The landing (scroll to centre, a blue tint fading after 3 s) is `lib/landing.js`, used by the summary line and the digest email.
+- **What a line became is worked out when the item is read, never stored.** `asks.with_became` adds `became` ({kind, title, ref, who}) to each line for `inbox.get` and `inbox.change_line`; a calendar move now keeps the event's name on the line (`event`). A line with nothing it became (not needed, copied, asked) keeps the old chip.
+
+
+## Issue 169
+
+- **The ruler thins its labels by measured room, not only by the issue's two widths.** The ruler measures itself (`useElementSize`). Below 900 px it numbers today and one day either side, below 560 only today; but a neighbour is kept only if its estimated box fits beside the one before it. Where today's "Sun 29" is too wide for its neighbour, today shows the number alone, and where even that does not fit, only today is labelled. Month names work the same way. So no two labels ever touch, whatever the width; the widths in the issue are the ceiling, not the floor.
+- **The place-tab row wraps by measurement.** `PageHead` compares the tabs' width plus the mode switch's width with the row's and sets `data-wrapped`; the switch then takes its own line at full width (`ModeSwitch`). The switch's width is read while it sits beside the tabs and kept while it is wrapped, since a wrapped switch is as wide as the row. Below 390 px a tab's side padding shrinks (`TabBar`).
+- **"+ goal" on the task pane goes the same way as "+ also in":** the picker already draws a plus icon, so its placeholder reads "goal". The other "+ …" placeholders are a phone number's `+91` and the Add buttons, which carry no icon.

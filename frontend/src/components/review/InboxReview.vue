@@ -20,7 +20,7 @@
     <div :class="page ? 'page-body' : 'flex flex-col gap-4'">
       <!-- in the pane the tab bar is the pane's own (ItemView, from the tabs this item says in its meta); on the full page it is here -->
       <TabBar v-if="page" :tabs="tabs" :model-value="ptab.current.value" label="Inbox item sections" :level="1" data-review-tabs @update:model-value="ptab.set" />
-      <ItemBody :item="item" :tab="current" :writable="writable" :reload-key="reloadKey" @tab="setTab" @reload="load" @decided="afterDecide" />
+      <ItemBody :item="item" :tab="current" :at="at" :writable="writable" :reload-key="reloadKey" @tab="setTab" @reload="load" @decided="afterDecide" />
       <p v-if="current === 'decisions'" class="text-sm text-ink-gray-6">Nothing here becomes a record until you accept it. The original is always kept.</p>
     </div>
   </template>
@@ -46,7 +46,7 @@ import { recordChanged } from '@/lib/pane'
 
 // The review of one inbox item: the content of its record pane, and the full page at /inbox/:id/review. Open full page in the
 // pane goes to the item page (/item/:id, issue 10).
-const props = defineProps({ id: String, name: String, type: String, page: Boolean, tab: String })
+const props = defineProps({ id: String, name: String, type: String, page: Boolean, tab: String, at: String })
 const emit = defineEmits(['meta', 'missing', 'changed', 'close'])
 const route = useRoute()
 const router = useRouter()

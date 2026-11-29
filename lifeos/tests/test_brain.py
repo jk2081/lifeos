@@ -1724,6 +1724,26 @@ class TestSummaryLines(SkillCase):
 		self.assertIn("**To act on · 3**", item.summary_md)
 		self.assertIn("Tea price list · Ghatia lot selection · GST reconciliation", item.summary_md)
 
+	def test_each_task_of_a_digest_knows_its_line_and_the_email_it_cites(self):
+		# issue 168: three to-act-on lines make three tasks, each found again by its line (counted from 1) and its email
+		item = self.run_digest()
+		tasks = frappe.get_all("Life Task", filters={"inbox_item": item.name}, fields=["name", "title"])
+		self.assertEqual(len(tasks), 3)
+		got = {t.title.split(":")[0]: asks.task_source(frappe.get_doc("Life Task", t.name)) for t in tasks}
+		self.assertEqual([(g["line"], g["email"], g["kind"]) for g in (got["Arijit Chatterjee (HDFC Bank)"], got["Anindita Goswami"], got["Ravi Singh"])],
+			[(1, 1, "digest"), (2, 4, "digest"), (3, 5, "digest")])
+		self.assertEqual(got["Arijit Chatterjee (HDFC Bank)"]["who"], "Arijit Chatterjee")
+		self.assertEqual(got["Anindita Goswami"]["digest"], "Morning digest")
+		# the summary says what each line became, with the task to open
+		lines = asks.with_became(asks.stored(frappe.get_doc("Life Inbox Item", item.name)))["to_act_on"]
+		self.assertEqual([l["became"]["kind"] for l in lines], ["task", "waiting", "waiting"])
+		self.assertEqual(lines[1]["became"]["who"], "Rohan CA")
+		self.assertTrue(all(l["became"]["ref"].startswith("task:") for l in lines))
+		# a task made before this, with no line in its item's summary, still names the digest
+		frappe.db.set_value("Life Inbox Item", item.name, "summary_json", None)
+		old = asks.task_source(frappe.get_doc("Life Task", tasks[0].name))
+		self.assertEqual((old["line"], old["email"], old["who"]), (None, None, ""))
+
 	def test_a_sensitive_line_is_only_ever_one_sensitive_item(self):
 		raw = json.loads(digest_answer()["content"][0]["text"])
 		raw["summary"]["to_act_on"].append({"who": "Dr Mehta", "what": "biopsy result is positive, call the clinic", "source": "Email 2", "sensitive": True})

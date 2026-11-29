@@ -387,9 +387,11 @@ def get(task: str):
 	row = decorate([frappe._dict({f: doc.get(f) for f in FIELDS})])[0]
 	row["also_in"] = [r.area for r in doc.also_in]
 	row["space"] = doc.space
+	from lifeos.brain import asks
 	from lifeos.library import links
 
 	row["links"] = links.outgoing(doc)  # the [[links]] in its notes, for the editor's chips
+	row["source_line"] = asks.task_source(doc)  # whose email, which digest and line it came from (issue 168)
 	return row
 
 
