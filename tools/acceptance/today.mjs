@@ -1844,7 +1844,7 @@ print(json.dumps({"rules": rules, "past": past}))`).split('\n').pop())
     await check('TODAY.78', `${width} px: Overview and Goals each have the four cards and two panels of their view and no calendar or ruler; Calendar has the ruler directly above the calendar and no cards`, async () => {
       const PANELS = { overview: { day: ['plate', 'needs'], week: ['active', 'waiting'], month: ['active', 'waiting'], year: ['active', 'by-month'] },
         goals: { day: ['top', 'habits'], week: ['goals', 'goal-work'], month: ['weeks', 'goals-due'], year: ['goals', 'cycles'] } }
-      const CARDS = { overview: { day: 'due|needs|check|done', week: 'done|needs|waiting|filed', month: 'done|needs|waiting|filed', year: 'done|came|people|filed' },
+      const CARDS = { overview: { day: 'due|asked|waiting|done', week: 'done|needs|waiting|filed', month: 'done|needs|waiting|filed', year: 'done|came|people|filed' },
         goals: { day: 'top|habits|score|work', week: 'score|top|track|habits', month: 'score|plan|due|reviews', year: 'year-goals|cycle|reviews|habits' } }
       const CAL = { day: '[data-day-timeline]', week: '[data-week-grid]', month: '[data-month-grid]', year: '[data-year-months]' }
       for (const [view, path] of VIEWS132) {
@@ -2227,7 +2227,8 @@ print(t.name)`).split('\n').pop()
     frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${asker}", "kind": "Person"}).insert(ignore_permissions=True)`)
       const askerId = bench(`print(frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${asker}"}))`).split('\n').pop()
       const asked = makeTask(`I164 asked ${stamp} ${width}`, `, "due_date": "${addDays(0)}", "asked_by": "${askerId}", "asked_on": "${addDays(-6)}"`)
-      const plain = makeTask(`I164 plain ${stamp} ${width}`, `, "due_date": "${addDays(0)}"`)
+      // long overdue, so it sorts first among the plain tasks and is inside the plate's 8 rows on a busy acceptance site
+      const plain = makeTask(`I164 plain ${stamp} ${width}`, `, "due_date": "${addDays(-60)}"`)
       const check = makeTask(`I164 check ${stamp} ${width}`, `, "status": "Waiting", "waiting_on": "Prerna I164", "check_by": "${addDays(0)}"`)
       await s.open('/life/today')
       const row = (t) => pg.locator(`[data-dash-panel][data-panel="plate"] [data-dash-row][data-task="${t}"]`)
@@ -2236,6 +2237,7 @@ print(t.name)`).split('\n').pop()
       const card = pg.locator('[data-card="asked"]')
       must((await card.innerText()).includes('Waiting on me'), 'there is no Waiting on me card')
       const order = () => pg.locator('[data-dash-panel][data-panel="plate"] [data-dash-row][data-task]').evaluateAll((els) => els.map((e) => e.getAttribute('data-task')))
+      await row(plain).waitFor({ timeout: 10000 })
       must((await order()).indexOf(asked) < (await order()).indexOf(plain), 'a request to you is not before a plain task')
       await row(plain).locator('[data-plate-star]').click()
       await pg.waitForFunction((t) => document.querySelector('[data-dash-panel][data-panel="plate"] [data-dash-row][data-task]')?.getAttribute('data-task') === t, plain, { timeout: 10000 })
