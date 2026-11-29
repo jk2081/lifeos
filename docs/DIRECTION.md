@@ -6,6 +6,16 @@ This file is the target design from 20 November 2026 onwards. Where it differs f
 
 Life OS should work for someone who has never used an AI agent. Until now it was built for one owner who knows the system. From now on, every screen should make sense to a new user on day one, and grow with them.
 
+## The AI does the work (owner, 29 November 2026)
+
+The idea is for the AI to really do a lot of the work, not to give the owner more to sort. Every feature is judged by how much it takes off the owner's plate:
+
+- **The AI prepares; the owner approves.** A reply, a nudge, a hand-off, a calendar slot, a filing: Life OS drafts it ready to go, and the owner's part is one tap (Send, Yes, Undo). Asking the owner to fill in fields or decide routes is the exception, used only when the AI can't tell.
+- **Done for you, visible, undoable.** What the AI did on its own is listed plainly with Undo, so trust grows and the AI can do more.
+- **Fewer questions over time.** Repeated answers become rules; confident guesses go through (#183).
+- **Safety stays.** Sending, paying, booking and anything on another system is drafted and confirmed, except what the owner explicitly told it to do. The rules in the Frappe sites proposal (tiers, three locks) apply.
+- **Simple for most people.** Goals and reviews are a module, off by default (#184). The phone is Today, + and Inbox (mockups 33 and 34).
+
 ## How it works: Sources → Brain → Plan
 
 1. **Sources.** Everything that comes in: things you drop in, email, calendar, chats with AI tools, agents such as Hermes, voice notes.
