@@ -85,6 +85,7 @@ import NotePane from '@/components/item/NotePane.vue'
 import ListPane from '@/components/item/ListPane.vue'
 import PersonPane from '@/components/item/PersonPane.vue'
 import MeetingPane from '@/components/item/MeetingPane.vue'
+import FilePane from '@/components/item/FilePane.vue'
 import SourcePane from '@/components/item/SourcePane.vue'
 import ChangePane from '@/components/item/ChangePane.vue'
 import { itemData } from '@/data/item'
@@ -125,7 +126,7 @@ const ptab = useUrlTab('ptab', tabs, { replace: true, fallback: () => (route.que
 // "Ask about this": the record and the records linked to it are the question's scope
 const ASKABLE = { task: 'Life Task', note: 'Life Note', goal: 'Life Goal', chat: 'Life Chat Log', source: 'Life Inbox Item',
   inbox: 'Life Inbox Item', vault: 'Life Vault Document' }
-const VIEW = { source: SourcePane, change: ChangePane, task: TaskPane, inbox: defineAsyncComponent(() => import('@/components/review/InboxReview.vue')), note: NotePane, vault: VaultPane, goal: GoalPane, chat: ChatPane, event: EntryPane, date: EntryPane, day: DayPane, list: ListPane, person: PersonPane, focus: FocusPane, meeting: MeetingPane }
+const VIEW = { source: SourcePane, change: ChangePane, task: TaskPane, inbox: defineAsyncComponent(() => import('@/components/review/InboxReview.vue')), note: NotePane, vault: VaultPane, goal: GoalPane, chat: ChatPane, event: EntryPane, date: EntryPane, day: DayPane, list: ListPane, person: PersonPane, focus: FocusPane, meeting: MeetingPane, file: FilePane }
 
 // where each layer was scrolled to, so Back finds a list as it was left
 const scrolls = new Map()

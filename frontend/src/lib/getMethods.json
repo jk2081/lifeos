@@ -36,6 +36,7 @@
  "lifeos.api.dashboard.list",
  "lifeos.api.everything.list",
  "lifeos.api.files.list",
+ "lifeos.api.files.get",
  "lifeos.api.focus.get",
  "lifeos.api.focus.annual_for",
  "lifeos.api.goals.list",

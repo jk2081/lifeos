@@ -8,6 +8,7 @@ export const TYPES = {
   inbox: { place: 'Brain', label: 'Inbox item', doctype: 'Life Inbox Item' },
   source: { place: 'Brain', label: 'Source' }, // an inbox item seen as a source, from the Sources screen
   change: { place: 'Library', label: 'Wiki change' },
+  file: { place: 'Library', label: 'File' }, // issue 177: a stored file, by the name of its File row (`file:<id>`)
   note: { place: 'Library', label: 'Note', doctype: 'Life Note' },
   vault: { place: 'Library', label: 'Vault document', doctype: 'Life Vault Document' },
   goal: { place: 'Goals', label: 'Goal', doctype: 'Life Goal' },

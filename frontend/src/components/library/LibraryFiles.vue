@@ -1,10 +1,16 @@
 <template>
-  <PageHead title="Library" sub="Every file once, with where it is used." />
+  <PageHead title="Library" sub="Every file once. Search its name or what is written inside it." />
   <div class="page-body flex max-w-6xl flex-col gap-4" data-library-files :data-loaded="loaded ? 1 : 0">
     <div class="flex flex-wrap items-center gap-2" data-files-filters>
-      <TextInput v-model="q" class="w-full min-w-0 sm:w-80" type="search" placeholder="Search files by name..." aria-label="Search files by name" data-files-search @keydown.enter="applyQuery" />
+      <TextInput v-model="q" class="w-full min-w-0 sm:w-80" type="search" placeholder="Search names and what is inside files..." aria-label="Search files by name or contents" data-files-search @keydown.enter="applyQuery" />
       <Select class="w-36 max-md:flex-1" :model-value="type" :options="TYPES" aria-label="Type" data-files-type @update:model-value="(v) => setQuery({ type: v || undefined })" />
       <Select class="w-36 max-md:flex-1" :model-value="area" :options="areaChoices" aria-label="Area" data-files-area @update:model-value="(v) => setQuery({ area: v || undefined })" />
+      <Select class="w-36 max-md:flex-1" :model-value="person" :options="personChoices" aria-label="Person" data-files-person @update:model-value="(v) => setQuery({ person: v || undefined })" />
+      <Select class="w-36 max-md:flex-1" :model-value="date" :options="DATES" aria-label="Date" data-files-date @update:model-value="(v) => setQuery({ date: v || undefined, from: undefined, to: undefined })" />
+      <template v-if="date === 'range'">
+        <TextInput class="w-36 max-md:flex-1" type="date" :model-value="route.query.from || ''" aria-label="From" data-files-from @update:model-value="(v) => setQuery({ from: v || undefined })" />
+        <TextInput class="w-36 max-md:flex-1" type="date" :model-value="route.query.to || ''" aria-label="To" data-files-to @update:model-value="(v) => setQuery({ to: v || undefined })" />
+      </template>
       <Select class="w-36 max-md:flex-1" :model-value="source" :options="sourceChoices" aria-label="Source" data-files-source @update:model-value="(v) => setQuery({ source: v || undefined })" />
       <span v-if="loaded" class="ml-auto text-sm tabular-nums text-ink-gray-6" data-files-count>{{ data.total.toLocaleString() }} file{{ data.total === 1 ? '' : 's' }}</span>
     </div>
@@ -15,10 +21,11 @@
           <div class="flex min-w-0 items-start gap-3 md:contents">
             <span class="flex size-8 flex-none items-center justify-center rounded-md text-sm-medium" :class="LETTER_CLASS[r.type]" aria-hidden="true">{{ r.letter }}</span>
             <div class="min-w-0 flex-1">
-              <div class="break-words text-base-medium text-ink-gray-9" data-file-name>{{ r.name }}</div>
+              <LinkButton class="max-w-full break-words text-left !text-base-medium !text-ink-gray-9" data-file-name data-file-pane-open :data-ref="'file:' + r.id" @click="openRef('file:' + r.id)">{{ r.name }}</LinkButton>
               <div class="break-words text-sm text-ink-gray-6" data-file-line>{{ line(r) }}
                 <Badge v-if="r.reusable" class="ml-1" size="sm" theme="blue" :label="`Reusable · ${r.jobs} job${r.jobs === 1 ? '' : 's'}`" data-file-reusable />
               </div>
+              <div v-if="r.match" class="mt-0.5 break-words text-sm text-ink-gray-7" data-file-match><span v-for="(part, i) in pieces(r.match.line)" :key="i"><mark v-if="part.hit" class="rounded-sm bg-surface-amber-2 px-0.5 text-ink-gray-9">{{ part.text }}</mark><template v-else>{{ part.text }}</template></span></div>
               <div v-if="r.version_count > 1" class="mt-1">
                 <Button variant="ghost" size="sm" icon-left="lucide-history" :label="`${r.version_count} versions`" :aria-expanded="open[r.key] ? 'true' : 'false'" data-file-versions @click="open[r.key] = !open[r.key]" />
                 <ul v-if="open[r.key]" class="mt-1 flex flex-col gap-1 text-sm" data-file-version-list>
@@ -37,7 +44,7 @@
             </ul>
           </div>
           <div class="flex flex-wrap items-center gap-2 pl-11 md:pl-0">
-            <a class="inline-flex h-7 items-center rounded border border-outline-gray-2 px-2 text-sm text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:focus-ring" :href="r.url" target="_blank" rel="noopener" data-file-open>Open</a>
+            <Button size="sm" label="Open" data-file-open @click="openRef('file:' + r.id)" />
             <a class="inline-flex h-7 items-center rounded border border-outline-gray-2 px-2 text-sm text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:focus-ring" :href="r.url" :download="r.name" data-file-download>Download</a>
           </div>
         </Row>
@@ -80,6 +87,7 @@ const router = useRouter()
 const PAGE = 50
 const TYPES = [{ label: 'Type', value: '' }, { label: 'Documents', value: 'documents' }, { label: 'Images', value: 'images' }, { label: 'Slides', value: 'slides' },
   { label: 'Audio', value: 'audio' }, { label: 'Other', value: 'other' }]
+const DATES = [{ label: 'Date', value: '' }, { label: 'This week', value: 'week' }, { label: 'This month', value: 'month' }, { label: 'This year', value: 'year' }, { label: 'Date range', value: 'range' }]
 const KIND = { documents: 'Document', images: 'Image', slides: 'Slides', audio: 'Audio', other: 'File' }
 const LETTER_CLASS = { documents: 'bg-surface-amber-2 text-ink-gray-9', images: 'bg-surface-blue-2 text-ink-gray-9', slides: 'bg-surface-violet-1 text-ink-violet-8',
   audio: 'bg-surface-gray-2 text-ink-gray-7', other: 'bg-surface-gray-2 text-ink-gray-7' }
@@ -92,11 +100,29 @@ const q = ref(route.query.q || '')
 const type = computed(() => route.query.type || '')
 const area = computed(() => route.query.area || '')
 const source = computed(() => route.query.source || '')
+const person = computed(() => route.query.person || '')
+const date = computed(() => route.query.date || '')
+const people = ref([])
 const writable = computed(() => canWrite())
-const filtered = computed(() => !!(route.query.q || type.value || area.value || source.value))
+const filtered = computed(() => !!(route.query.q || type.value || area.value || source.value || person.value || date.value))
 const areaChoices = computed(() => [{ label: 'Area', value: '' }, ...areaOptions()])
 const sourceChoices = computed(() => [{ label: 'Source', value: '' }, { label: 'Made by me', value: 'me' }, { label: 'Kept by the Brain', value: 'brain' },
   ...(data.value?.sources || []).map((s) => ({ label: s.charAt(0).toUpperCase() + s.slice(1), value: s }))])
+const personChoices = computed(() => [{ label: 'Person', value: '' }, ...people.value.map((p) => ({ label: p.title || p.full_name || p.name, value: p.name }))])
+// the matching line with the searched words marked: [{ text, hit }]
+function pieces(text) {
+  const needle = (route.query.q || '').trim().toLowerCase()
+  if (!needle) return [{ text, hit: false }]
+  const out = []
+  let at = 0
+  for (let i = text.toLowerCase().indexOf(needle); i >= 0; i = text.toLowerCase().indexOf(needle, at)) {
+    if (i > at) out.push({ text: text.slice(at, i), hit: false })
+    out.push({ text: text.slice(i, i + needle.length), hit: true })
+    at = i + needle.length
+  }
+  if (at < text.length) out.push({ text: text.slice(at), hit: false })
+  return out
+}
 const line = (r) => [KIND[r.type], fileSize(r.size), short(r.date)].filter(Boolean).join(' · ')
 
 const setQuery = (patch) => router.replace({ query: { ...route.query, ...patch, open: route.query.open } })
@@ -106,7 +132,8 @@ watch(q, () => { clearTimeout(timer); timer = setTimeout(applyQuery, 300) })
 function clear() { q.value = ''; router.replace({ query: { space: route.query.space, open: route.query.open } }) }
 
 const fetchRows = (start) => tryCall(() => libraryData.files.list({ space: store.space, q: route.query.q || undefined, type: type.value || undefined,
-  area: area.value || store.lensArea || undefined, source: source.value || undefined, start, page_length: PAGE }))
+  area: area.value || store.lensArea || undefined, source: source.value || undefined, person: person.value || undefined,
+  date: date.value || undefined, date_from: date.value === 'range' ? route.query.from || undefined : undefined, date_to: date.value === 'range' ? route.query.to || undefined : undefined, start, page_length: PAGE }))
 async function load() {
   const res = await fetchRows(0)
   if (res) { data.value = res; rows.value = res.rows }
@@ -118,7 +145,11 @@ async function loadMore() {
   if (res) { data.value = res; rows.value = [...rows.value, ...res.rows] }
   more.value = false
 }
-watch(() => [route.query.q, route.query.type, route.query.area, route.query.source, store.space, store.lensArea], load)
+watch(() => [route.query.q, route.query.type, route.query.area, route.query.source, route.query.person, route.query.date, route.query.from, route.query.to, store.space, store.lensArea], load)
 onRecordChanged(load)
-onMounted(() => { loadLookups(); load() })
+async function loadPeople() {
+  const res = await tryCall(() => libraryData.people.list({ space: store.space, page_length: 100 }))
+  people.value = res?.rows || []
+}
+onMounted(() => { loadLookups(); loadPeople(); load() })
 </script>

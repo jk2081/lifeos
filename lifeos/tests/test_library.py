@@ -512,6 +512,87 @@ class TestFilesList(LifeTestCase):
 		self.assertEqual(len(self.rows(source="brain", q="i24 career")), 0)
 
 
+class TestFilesSearch(LifeTestCase):
+	"""Files: search inside the text read from them, open one, filter by person and date, and a page that costs the same at 10,000 files."""
+
+	def rows(self, **kw):
+		return files_api.list(space=PRIVATE, **kw)["rows"]
+
+	def keep(self, doctype, name, file_name, text=None, field="extracted_text"):
+		"""A file of this name on the record, with `text` as what was read from it. (Reading a real PDF needs a real PDF; the text is set after the upload.)"""
+		stored = upload(doctype, name, file_name.rsplit(".", 1)[0] + ".txt", b"stored " + file_name.encode())
+		frappe.db.set_value("File", stored.name, "file_name", file_name)
+		if text:
+			frappe.db.set_value(doctype, name, field, text)
+		return stored
+
+	def test_1_text_inside_a_pdf_is_found_with_its_line_and_names_come_first(self):
+		scan = item("i177 scan")
+		self.keep("Life Inbox Item", scan, "i177 scan.pdf", "Page one\nThe knife sharpening schedule is weekly.\nEnd")
+		got = self.rows(q="sharpening")
+		self.assertEqual([r["name"] for r in got], ["i177 scan.pdf"])
+		self.assertEqual(got[0]["match"]["line"], "The knife sharpening schedule is weekly.")
+		# a file named for the word comes before one that only holds it
+		inside = item("i177 inside")
+		self.keep("Life Inbox Item", inside, "i177 letter.pdf", "please see the i177invoice below")
+		named = item("i177 named")
+		self.keep("Life Inbox Item", named, "i177invoice.pdf")
+		self.assertEqual([r["name"] for r in self.rows(q="i177invoice")], ["i177invoice.pdf", "i177 letter.pdf"])
+		self.assertIsNone(self.rows(q="i177invoice")[0]["match"])
+		self.assertEqual(files_api.list(space=PRIVATE, q="i177invoice")["total"], 2)
+
+	def test_2_a_voice_notes_transcript_is_searched(self):
+		it = item("i177 voice")
+		self.keep("Life Inbox Item", it, "i177 voice.m4a", "remember to call the farrier about the horses", "transcript_md")
+		got = self.rows(q="farrier")
+		self.assertEqual([r["name"] for r in got], ["i177 voice.m4a"])
+		self.assertIn("farrier", got[0]["match"]["line"])
+
+	def test_3_a_sensitive_files_text_is_not_matched_for_a_user_who_cannot_see_it(self):
+		frappe.db.set_value("Life Space", PRIVATE, "agents_can_read_vault", 0)
+		doc = self.make("Life Vault Document", title="i177 passport", doc_type="ID").name
+		self.keep("Life Vault Document", doc, "i177 passport.pdf", "passport holder zanzibarish")
+		secret = item("i177 secret")
+		frappe.db.set_value("Life Inbox Item", secret, "is_sensitive", 1)
+		self.keep("Life Inbox Item", secret, "i177 payroll.pdf", "the zanzibarish payroll")
+		self.assertEqual({r["name"] for r in self.rows(q="zanzibarish")}, {"i177 passport.pdf", "i177 payroll.pdf"})
+		self.as_user(AGENT)
+		self.assertEqual(self.rows(q="zanzibarish"), [])
+		self.assertEqual(files_api.list(space=PRIVATE, q="zanzibarish")["total"], 0)
+
+	def test_4_person_and_date_filters_and_open_one(self):
+		person = self.make("Life Person", full_name="i177 Farrier").name
+		a, b = item("i177 with person"), item("i177 without person")
+		self.keep("Life Inbox Item", a, "i177 a.pdf")
+		self.keep("Life Inbox Item", b, "i177 b.pdf")
+		self.make("Life Link", from_doctype="Life Inbox Item", from_name=a, to_doctype="Life Person", to_name=person, link_text="i177 Farrier")
+		self.assertEqual([r["name"] for r in self.rows(person=person)], ["i177 a.pdf"])
+		self.assertTrue({"i177 a.pdf", "i177 b.pdf"} <= {r["name"] for r in self.rows(q="i177", date="week")})
+		self.assertEqual(self.rows(q="i177", date="range", date_from="2001-01-01", date_to="2001-12-31"), [])
+		self.assertRaises(frappe.ValidationError, files_api.list, space=PRIVATE, date="decade")
+		one = files_api.get(file=self.rows(person=person)[0]["id"], space=PRIVATE)
+		self.assertEqual((one["preview"], one["name"]), ("pdf", "i177 a.pdf"))
+		self.assertEqual([p["name"] for p in one["people"]], [person])
+		self.assertEqual(one["came_from"][0]["ref"], "source:" + a)
+		self.assertRaises(frappe.DoesNotExistError, files_api.get, file="nosuchfile", space=PRIVATE)
+
+	def test_5_a_filtered_page_of_50_with_10000_files_is_fast_and_counted_right(self):
+		import time
+		it = item("i177 many")
+		now = frappe.utils.now()
+		kinds = ["pdf", "png", "mp3", "bin"]
+		fields = ["name", "creation", "modified", "modified_by", "owner", "docstatus", "idx", "file_name", "file_url", "is_private", "is_folder", "attached_to_doctype", "attached_to_name", "file_size"]
+		values = [(f"i177f{n:05d}", now, now, "Administrator", "Administrator", 0, 0, f"i177 many {n}.{kinds[n % 4]}", f"/private/files/i177-many-{n}.{kinds[n % 4]}", 1, 0, "Life Inbox Item", it, 10) for n in range(10000)]
+		frappe.db.bulk_insert("File", fields, values, ignore_duplicates=True)
+		start = time.time()
+		got = files_api.list(space=PRIVATE, type="images", date="year", q="i177 many")
+		took = time.time() - start
+		self.assertEqual(got["total"], 2500)
+		self.assertEqual(len(got["rows"]), 50)
+		self.assertLess(took, 1.0, f"{took:.2f} s")
+		self.assertTrue(all(r["type"] == "images" for r in got["rows"]))
+
+
 def set_switch(space, field, on):
 	frappe.set_user("Administrator")
 	frappe.db.set_value("Life Space", space, field, 1 if on else 0)

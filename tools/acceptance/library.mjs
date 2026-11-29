@@ -806,6 +806,78 @@ print(json.dumps({"listed": any(r["name"] == "${ids.doc}" for r in rows), "other
 }
 
 
+// Issue 177: Files search inside files, open one in the Drawer, and the person and date filters. Records titled "I177 ", deleted after.
+for (const width of WIDTHS) {
+  const phone = width < 800
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const errors = []
+  pg.on('pageerror', (x) => errors.push(String(x).split('\n')[0]))
+  const word = `sharpening${width}x${stamp}`.replace(/[^a-z0-9]/gi, '')
+  const NAME = (what) => `I177 ${what} ${width} ${stamp}.pdf`
+  const openFiles = async (query = '') => { await s.open('/life/library/files' + query); await pg.locator('[data-library-files][data-loaded="1"]').waitFor({ timeout: 10000 }); await pg.waitForTimeout(300) }
+  const noSideways = async () => must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+  const clean = () => bench(`frappe.set_user("Administrator")
+for dt in ("Life Inbox Item", "Life Person"):
+    for n in frappe.get_all(dt, filters={"title": ["like", "I177 % ${width} ${stamp}"]} if dt == "Life Inbox Item" else {"full_name": ["like", "I177 % ${width} ${stamp}"]}, pluck="name"): frappe.delete_doc(dt, n, force=1, ignore_permissions=True)`)
+  let person = ''
+  try {
+    person = bench(`import json
+mk = lambda **v: frappe.get_doc({"space": "${SPACE}", **v}).insert(ignore_permissions=True).name
+def att(name, file, data):
+    # stored as text, then named .pdf: reading a real PDF needs a real PDF, and the text Life OS read from it is set on the item
+    f = frappe.get_doc({"doctype": "File", "file_name": file[:-4] + ".txt", "attached_to_doctype": "Life Inbox Item", "attached_to_name": name, "is_private": 1, "content": data}).insert(ignore_permissions=True)
+    frappe.db.set_value("File", f.name, "file_name", file)
+who = mk(doctype="Life Person", full_name="I177 Farrier ${width} ${stamp}")
+a = mk(doctype="Life Inbox Item", title="I177 with text ${width} ${stamp}", source_type="Email", source_system="gmail", sender="farrier@example.com", extracted_text="Quote for the year\\nThe knife ${word} schedule is weekly.\\nThanks")
+b = mk(doctype="Life Inbox Item", title="I177 other ${width} ${stamp}", source_type="Upload")
+att(a, "${NAME('quote')}", b"quote ${width} ${stamp}")
+att(b, "${NAME('plain')}", b"plain ${width} ${stamp}")
+mk(doctype="Life Link", from_doctype="Life Inbox Item", from_name=a, to_doctype="Life Person", to_name=who, link_text="I177 Farrier")
+print(who)`).split('\n').pop()
+    await check('LIBRARY.65', `${width} px: a word that is only inside a PDF finds it with the matching line; clicking opens the Drawer with a preview, where it came from and Download`, async () => {
+      await openFiles('?q=' + word)
+      const row = pg.locator('[data-file-row]', { hasText: NAME('quote') })
+      must((await row.count()) === 1, 'the file is not found by a word inside it')
+      must((await row.locator('[data-file-match] mark').innerText()).toLowerCase() === word.toLowerCase(), 'the word is not highlighted in the line')
+      must((await row.locator('[data-file-match]').innerText()).includes('schedule is weekly'), 'the matching line is not shown')
+      must((await pg.locator('[data-file-row]').count()) === 1, 'another file matched')
+      await row.locator('[data-file-pane-open]').click()
+      await pg.locator('[data-file-pane]').waitFor({ timeout: 8000 })
+      must((await pg.locator('[data-file-pane] [data-file-view] object, [data-file-pane] [data-file-view] img, [data-file-pane] [data-file-view] audio').count()) >= 1, 'no preview')
+      must((await pg.locator('[data-file-pane] [data-file-source]').count()) === 1, 'where it came from is missing')
+      must((await pg.locator('[data-file-pane-download]').getAttribute('href')).includes('/files/'), 'Download is missing')
+      must((await pg.locator('[data-file-pane] [data-file-person]').count()) === 1, 'the person it is filed under is missing')
+      await pg.locator('[data-file-source-open]').click()
+      await pg.locator('[data-pane-title]').waitFor({ timeout: 8000 })
+      must(/source:|inbox:/.test(decodeURIComponent(new URL(pg.url()).search)), 'the source did not open')
+      await noSideways()
+      must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
+    })
+    await check('LIBRARY.66', `${width} px: the person and date filters narrow the list and survive a reload`, async () => {
+      await openFiles('?q=I177')
+      must((await pg.locator('[data-file-row]').count()) >= 2, 'the two files are not listed')
+      await openFiles(`?q=I177&person=${person}`)
+      must((await pg.locator('[data-file-row]').count()) === 1 && (await pg.locator('[data-file-row]').first().innerText()).includes(NAME('quote')), 'the person filter did not narrow the list')
+      await pg.reload()
+      await pg.locator('[data-library-files][data-loaded="1"]').waitFor({ timeout: 10000 })
+      must((await pg.locator('[data-file-row]').count()) === 1, 'the person filter did not survive a reload')
+      await openFiles('?q=I177&date=range&from=2001-01-01&to=2001-12-31')
+      must((await pg.locator('[data-file-row]').count()) === 0 && await pg.locator('[data-files-empty]').isVisible(), 'an old date range still lists files')
+      await openFiles('?q=I177&date=week')
+      must((await pg.locator('[data-file-row]').count()) >= 2, 'this week does not list the new files')
+      await pg.locator('[data-files-date]').first().waitFor({ timeout: 5000 })
+      await pg.reload()
+      await pg.locator('[data-library-files][data-loaded="1"]').waitFor({ timeout: 10000 })
+      must(new URL(pg.url()).searchParams.get('date') === 'week', 'the date filter is not in the address after a reload')
+      await noSideways()
+    })
+  } finally {
+    clean()
+    await s.ctx.close()
+  }
+}
+
 // Issue 24: Library > Files. Records titled "I24 ". Records and files made here are deleted after.
 for (const width of WIDTHS) {
   const tag = `I24.${width}`
