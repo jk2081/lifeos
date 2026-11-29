@@ -34,8 +34,10 @@ def reply(body):
 	elif re.match(r"(vivek owes me|ask vivek for|email vivek for) ", question.lower()) and pick("__hand_off"):  # issue 130: the three ways to hand off
 		how = "track" if question.lower().startswith("vivek owes") else "send" if "send it" in question.lower() else "draft"
 		call = (pick("__hand_off"), {"person": "Vivek I130", "what": "the ITR draft", "check_by": "friday", "how": how, "channel": "email"})
-	elif text.lower().startswith("make task:") and pick("__make_task"):
-		call = (pick("__make_task"), {"title": text.split(":", 1)[1].strip()})
+	elif question.lower().startswith("make task:") and pick("__make_task"):
+		call = (pick("__make_task"), {"title": question.split(":", 1)[1].strip()})
+	elif question.lower().startswith("make page:") and pick("__create_page"):  # issue 162: a page made in Chat lists the chat as its source
+		call = (pick("__create_page"), {"title": question.split(":", 1)[1].strip(), "area": "Career", "body": "Made in Chat.", "summary": "Made in Chat"})
 	elif pick("__list_records"):
 		call = (pick("__list_records"), {"kind": "tasks"})
 	else:

@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 
 SOURCE_DOCTYPES = ("Life Inbox Item", "Life Chat Log")
+CHAT = "Life Ask Thread"  # the chat a page was made in (issue 162): kept when the chat is deleted, and then read "A chat (deleted)"
 MAX_MD = 200000
 
 
@@ -34,13 +35,16 @@ class LifeNote(Document):
 			frappe.throw(_("A page can hold at most {0} characters.").format(f"{MAX_MD:,}"), title=_("Page is too long"))
 		seen, rows = set(), []
 		for r in self.get("sources") or []:
-			if r.source_doctype not in SOURCE_DOCTYPES:
-				frappe.throw(_("A page can cite inbox items and chat logs only."), title=_("Page cites wrong source type"))
+			if r.source_doctype not in (*SOURCE_DOCTYPES, CHAT):
+				frappe.throw(_("A page can cite inbox items, chat logs and chats only."), title=_("Page cites wrong source type"))
 			key = (r.source_doctype, r.source_name)
 			if key in seen:
 				continue
 			seen.add(key)
 			space = frappe.db.get_value(r.source_doctype, r.source_name, "space")
+			if not space and r.source_doctype == CHAT:  # the chat was deleted: the source stays
+				rows.append(r)
+				continue
 			if not space:
 				frappe.throw(_("{0} {1} does not exist.").format(r.source_doctype, r.source_name), title=_("Cited source does not exist"))
 			if space != self.space:

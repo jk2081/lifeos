@@ -46,6 +46,7 @@ def _run(tool: str, /, ctx: ToolContext, **args) -> dict:
 	if scope and scope["kind"] == "items":
 		scope["items"] = frappe.parse_json(frappe.cache.hget("lifeos_ask_items", thread.name) or "[]")
 	c = Context(space, scope, user=ctx.user)
+	c.thread = thread.name if thread else None  # what Chat makes records this chat as its source (issue 162)
 	c.background = True  # a long read of mail runs on, not as a background job
 	if thread:  # the R-numbers the answer cites keep their meaning from one tool call to the next
 		c.refs = frappe.parse_json(frappe.db.get_value("Life Ask Thread", thread.name, "refs") or "{}")

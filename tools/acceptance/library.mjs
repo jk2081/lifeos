@@ -1,6 +1,6 @@
 // Library: Everything, Notes, Documents, People, Chats, files, search, the graph and the list screens' panes and filters.
 // Checks are numbered LIBRARY.<n> in the order they appear here; `node tools/acceptance.mjs --only=LIBRARY` runs this file's checks.
-import { SPACE, WIDTHS, addDays, agentFetch, areaId, base, bench, browser, check, must, placeTabsLine, owner, path, runAgent, session, stamp, today } from './context.mjs'
+import { SPACE, WIDTHS, addDays, agentFetch, areaId, base, bench, browser, chatOff, chatOn, check, must, placeTabsLine, owner, path, runAgent, session, stamp, today } from './context.mjs'
 import { FILTERS, LISTS, ROW, num, ux, uxArea, uxKit } from './ux.mjs'
 
 await check('LIBRARY.1', 'Security: rendered Markdown is sanitised', async () => {
@@ -1640,6 +1640,44 @@ for (const width of WIDTHS) {
       }
     })
   } finally {
+    await s.ctx.close()
+  }
+}
+
+// Issue 162: a page made in Chat lists the chat it came from in Sources, and the row opens the chat in the Drawer.
+for (const width of WIDTHS) {
+  const phone = width < 800
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const title = `I162 page ${width} ${stamp}`
+  try {
+    chatOn()
+    await check('LIBRARY.59', `${width} px: a page made in Chat shows Sources 1 as "Chat · date · title", and the row opens that chat in the Drawer`, async () => {
+      await s.open('/life/library')
+      if (phone) await pg.locator('[data-chat-bar-open]').first().click()
+      else await pg.keyboard.press('Control+k')
+      const panel = pg.locator('[data-ask-panel]:visible')
+      await panel.waitFor({ timeout: 10000 })
+      await pg.locator('[data-ask-input]:visible').fill(`make page: ${title}`)
+      await pg.locator('[data-ask-send]:visible').click()
+      await pg.waitForTimeout(700)
+      await panel.locator('[data-ask-working]').waitFor({ state: 'detached', timeout: 90000 })
+      await panel.locator('[data-ask-answer][data-status="Done"]').last().waitFor({ timeout: 10000 })
+      const page = bench(`print(frappe.db.get_value("Life Note", {"space": "${SPACE}", "title": "${title}"}, "name"))`).split('\n').pop()
+      must(page && page !== 'None', 'Chat made no page')
+      if (phone) await pg.keyboard.press('Escape'); else await pg.locator('[data-ask-close]').click()
+      await s.open(`/life/library?open=note:${page}`)
+      await pg.locator('[data-pane-tabs] [data-tab="sources"]').click()
+      must((await pg.locator('[data-pane-tabs] [data-tab="sources"] [data-tab-count]').innerText()).trim() === '1', 'Sources does not show 1')
+      const row = pg.locator('[data-wiki-sources] [data-row]').first()
+      must(/^Chat · \d{1,2} \w{3} · /.test((await row.innerText()).trim()), 'the row reads: ' + (await row.innerText()))
+      await row.locator('[data-ref^="ask:"]').click()
+      await pg.locator('[data-ask-thread]').first().waitFor({ timeout: 10000 })
+      must(await pg.locator('[data-ask-thread]').first().isVisible(), 'the chat did not open')
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+    })
+  } finally {
+    chatOff()
     await s.ctx.close()
   }
 }

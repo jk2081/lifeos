@@ -140,6 +140,7 @@ class Context:
 		self.mail_pages = {}  # (after, before, query) -> pages read
 		self.turn_started = None  # when the run that is going began: a draft written after it is not yet asked about
 		self.owner_message = ""  # the owner's own words this turn: what a Google act they asked for carries
+		self.thread = None  # the Life Ask Thread this runs in (issue 162): what Chat makes records it as its source; none at /flow
 
 	def has_mail(self):
 		if self._has_mail is None:
@@ -599,6 +600,13 @@ def _did(ctx, out, kind, doctype=None, name=None):
 	return {"done": out["done"], **{k: v for k, v in out.items() if k in ("page", "person", "note", "task", "event", "rule", "item", "file", "file_name", "title", "organisation", "vault_document", "draft", "needs_address", "dropped", "differ", "how", "message", "whatsapp", "needs_phone", "check_by")}}
 
 
+def _from_chat(ctx, doctype, name):
+	"""What Chat made or changed lists the chat it came from (issue 162); outside a chat there is none."""
+	from lifeos.library import chat_source
+
+	chat_source.add(doctype, name, ctx.thread)
+
+
 def _page_arg(ctx, page):
 	r = ctx.refs.get(str(page).strip()) if page else None
 	if r:
@@ -612,6 +620,7 @@ def t_create_page(ctx, title, area, part=None, kind=None, body=None, summary=Non
 	from lifeos.tools import pages
 
 	out = pages.create(title, area, part, kind, body, sources, summary, space=ctx.space)
+	_from_chat(ctx, "Life Note", out["page"])
 	return _did(ctx, out, "page", "Life Note", out["page"])
 
 
@@ -619,6 +628,8 @@ def t_update_page(ctx, page, body=None, add_links=None):
 	from lifeos.tools import pages
 
 	out = pages.update(_page_arg(ctx, page), body, add_links, space=ctx.space)
+	if out.get("version"):  # a change was made; a page that already said it is left as it was
+		_from_chat(ctx, "Life Note", out["page"])
 	return _did(ctx, out, "page", "Life Note", out["page"])
 
 
@@ -626,6 +637,7 @@ def t_add_person(ctx, name, email=None, company=None, link_to=None):
 	from lifeos.tools import people
 
 	out = people.add(name, email, company, _page_arg(ctx, link_to), space=ctx.space)
+	_from_chat(ctx, "Life Person", out["person"])
 	return _did(ctx, out, "person", "Life Person", out["person"])
 
 
@@ -633,6 +645,7 @@ def t_save_note(ctx, title, body, area, part=None):
 	from lifeos.tools import notes
 
 	out = notes.save(title, body, area, part, space=ctx.space)
+	_from_chat(ctx, "Life Note", out["note"])
 	return _did(ctx, out, "note", "Life Note", out["note"])
 
 
@@ -647,6 +660,7 @@ def t_make_task(ctx, title, area=None, part=None, due_date=None):
 	from lifeos.tools import work
 
 	out = work.add_task(title, area, part, due_date, None, ctx.space)
+	_from_chat(ctx, "Life Task", out["task"])
 	return _did(ctx, out, "task", "Life Task", out["task"])
 
 
@@ -699,6 +713,7 @@ def t_add_event(ctx, title, start, end=None, all_day=False, description=None):
 	from lifeos.tools import work
 
 	out = work.add_event(title, start, end, bool(all_day), description, ctx.space)
+	_from_chat(ctx, "Event", out["event"])
 	return _did(ctx, out, "event")
 
 

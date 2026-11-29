@@ -61,7 +61,7 @@
    "fieldname": "origin",
    "fieldtype": "Select",
    "label": "Origin",
-   "options": "Text\nBrain\nOwner",
+   "options": "Text\nBrain\nOwner\nChat",
    "default": "Text",
    "description": "Text: a [[link]] written in a note. Brain or Owner: a record linked to the subject it is about."
   },

@@ -4,3 +4,4 @@
 lifeos.patches.index_global_search
 lifeos.patches.ask_threads_to_chat
 lifeos.patches.simple_task_card
+lifeos.patches.chat_made_sources

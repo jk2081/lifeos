@@ -203,7 +203,7 @@ def delete_thread(name: str):
 	t = _thread(name)
 	if t.flow_session and frappe.db.exists("Flow Session", t.flow_session):
 		frappe.delete_doc("Flow Session", t.flow_session, ignore_permissions=True)  # system: the chat's session is the person's own; the thread was checked above
-	frappe.delete_doc("Life Ask Thread", t.name, ignore_permissions=True, delete_permanently=True)  # system: the thread belongs to the asker
+	frappe.delete_doc("Life Ask Thread", t.name, ignore_permissions=True, delete_permanently=True, force=True)  # system: the thread belongs to the asker; what it made keeps it as a source, read "A chat (deleted)" (issue 162)
 	return {"deleted": name}
 
 

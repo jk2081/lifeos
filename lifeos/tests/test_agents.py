@@ -1226,3 +1226,80 @@ class TestMessageDrafts(LifeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			messages.send(name)
 		self.assertEqual(self.google.calls, [])
+
+
+class TestMadeInChat(AskCase):
+	"""Issue 162: what Chat makes lists the chat it came from, and the patch gives it to what Chat already made."""
+
+	def setUp(self):
+		super().setUp()
+		self.thread = frappe.get_doc({"doctype": "Life Ask Thread", "space": PRIVATE, "user": OWNER, "title": "I162 Amit chat"}).insert().name
+		self.area = frappe.db.get_value("Life Area", {"space": PRIVATE, "parent_area": ("is", "not set")}, "name")
+
+	def tool(self, which, thread="", **args):
+		from lifeos.ai import tools
+
+		ctx = tools.Context(PRIVATE)
+		ctx.thread = thread or None
+		out = tools.run_tool(ctx, which, args)
+		self.assertNotIn("error", out)
+		return {**out, "line": ctx.done[-1]}
+
+	def sources(self, page):
+		return [(r.source_doctype, r.source_name) for r in frappe.get_doc("Life Note", page).sources]
+
+	def test_1_a_page_a_second_page_and_a_task_made_in_a_chat_record_it(self):
+		first = self.tool("create_page", self.thread, title="I162 Amit page", area=self.area, body="Amit.", summary="Amit")["page"]
+		self.assertEqual(self.sources(first), [("Life Ask Thread", self.thread)])
+		other = frappe.get_doc({"doctype": "Life Ask Thread", "space": PRIVATE, "user": OWNER, "title": "I162 second chat"}).insert().name
+		self.tool("update_page", other, page=first, body="Amit, again.")
+		self.tool("update_page", other, page=first, body="Amit, a third time.")  # in the same chat again: still one row
+		self.assertEqual(self.sources(first), [("Life Ask Thread", self.thread), ("Life Ask Thread", other)])
+		task = self.tool("make_task", self.thread, title="I162 call Amit")["task"]
+		link = {"from_doctype": "Life Task", "from_name": task, "to_doctype": "Life Ask Thread", "to_name": self.thread, "origin": "Chat"}
+		self.assertEqual(frappe.db.count("Life Link", link), 1)
+		from lifeos.api import tasks
+
+		self.assertEqual(tasks.get(task)["from_chat"]["thread"], self.thread)
+
+	def test_2_a_note_a_person_and_an_event_record_it_the_same_way(self):
+		note = self.tool("save_note", self.thread, title="I162 note", body="b", area=self.area)["note"]
+		self.assertIn(("Life Ask Thread", self.thread), self.sources(note))
+		person = self.tool("add_person", self.thread, name="I162 Person")["person"]
+		event = self.tool("add_event", self.thread, title="I162 meeting", start=add_days(today(), 3) + " 10:00")["event"]
+		for doctype, name in (("Life Person", person), ("Event", event)):
+			self.assertEqual(frappe.db.count("Life Link", {"from_doctype": doctype, "from_name": name, "to_name": self.thread, "origin": "Chat"}), 1)
+
+	def test_3_without_a_chat_the_tools_work_and_record_none(self):
+		page = self.tool("create_page", title="I162 flow page", area=self.area, body="x", summary="x")["page"]
+		self.assertEqual(self.sources(page), [])
+		task = self.tool("make_task", title="I162 flow task")["task"]
+		self.assertFalse(frappe.db.exists("Life Link", {"from_doctype": "Life Task", "from_name": task, "origin": "Chat"}))
+
+	def test_4_a_deleted_chat_leaves_the_source_and_the_page_still_saves(self):
+		from lifeos.api import chat, library
+		from lifeos.library import chat_source
+
+		page = self.tool("create_page", self.thread, title="I162 kept page", area=self.area, body="x", summary="x")["page"]
+		task = self.tool("make_task", self.thread, title="I162 kept task")["task"]
+		chat.delete_thread(self.thread)
+		self.assertEqual(self.sources(page), [("Life Ask Thread", self.thread)])
+		got = library.get(page)["sources"][0]
+		self.assertEqual((got["doctype"], got["title"]), ("Life Ask Thread", None))
+		self.assertTrue(chat_source.of_records("Life Task", [task])[task]["deleted"])
+		doc = frappe.get_doc("Life Note", page)
+		doc.summary = "still saves"
+		doc.save()
+
+	def test_5_the_patch_adds_the_chat_to_what_an_earlier_run_made_and_a_second_run_changes_nothing(self):
+		from lifeos.patches import chat_made_sources
+
+		made = self.tool("create_page", "", title="I162 old page", area=self.area, body="x", summary="x")  # made before the chat was recorded
+		task = self.tool("make_task", "", title="I162 old task")
+		self.assertEqual(self.sources(made["page"]), [])
+		self.assertTrue(chat_made_sources.add_line(self.thread, made["line"]))
+		self.assertTrue(chat_made_sources.add_line(self.thread, task["line"]))
+		self.assertFalse(chat_made_sources.add_line(self.thread, made["line"]))
+		self.assertFalse(chat_made_sources.add_line(self.thread, task["line"]))
+		self.assertEqual(self.sources(made["page"]), [("Life Ask Thread", self.thread)])
+		self.assertEqual(frappe.db.count("Life Link", {"from_name": task["task"], "origin": "Chat"}), 1)
