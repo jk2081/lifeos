@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Goal tracking where the AI keeps the cadence</title>
+<!-- Three phone screens, goals module on. 1 Morning: each goal one line, progress from evidence, and today's one small action proposed, Accept puts it in the calendar. 2 Sunday: the week's plan drafted per goal, actions already placed in calendar gaps; approve in 10 minutes. 3 The weekly summary for the accountability partner, drafted, sent after OK; and the gentle restart note when the routine slips. Goal titles from the live site; numbers, people's replies and times are examples. -->
+<style>
+:root{--t:#EDEDED;--t2:#A3A3A3;--t3:#7C7C7C;--b:#262626;--b2:#3A3A3A;--bg:#242424;--s:#1A1A1A;--page:#0E0E0E;--amber:#E0A33B;--ac:#7CB7FF;--acbg:#1C2433;--green:#6CC48A;--red:#E5484D}
+*{box-sizing:border-box}body{margin:0;padding:28px;font-family:Inter,system-ui,sans-serif;color:var(--t);background:#2B2B2B;font-size:15px;width:1340px}
+.wrap{display:flex;gap:26px;align-items:flex-start}
+.lab{font-size:14px;color:#BBB;margin:0 0 10px;width:390px;font-weight:500}
+.ph{width:390px;height:844px;background:var(--page);border-radius:44px;border:8px solid #000;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 6px;font-size:14px;font-weight:600}
+.scr{flex:1;overflow:hidden;padding:6px 16px 0}
+h1{font-size:26px;font-weight:700;margin:4px 0 2px}.sub{font-size:13px;color:var(--t2);margin:0 0 12px}
+.gl{background:var(--s);border-radius:14px;padding:11px 13px;margin-bottom:8px}
+.gt{display:flex;justify-content:space-between;font-size:14px;font-weight:600}.gt span{font-weight:400;color:var(--t3);font-size:12px}
+.bar{height:4px;border-radius:2px;background:#333;margin:6px 0}.bar i{display:block;height:4px;border-radius:2px;background:var(--green)}
+.ev{font-size:12px;color:var(--t2)}.ev b{color:var(--t);font-weight:500}
+.na{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--b);font-size:14px;gap:8px}
+.na .x{flex:1;line-height:1.3}.na .x small{display:block;color:var(--t3);font-size:11px}
+.btn{font-size:12px;border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--t);display:inline-block;white-space:nowrap}
+.btn.s{background:var(--t);color:#111;font-weight:500}.btn.g{background:transparent;color:var(--t2)}
+.stall{color:var(--amber)}
+.hd{display:flex;justify-content:space-between;padding:4px 0 8px;color:var(--t2);font-size:15px}
+.wk{display:flex;justify-content:space-between;align-items:baseline;background:var(--s);border-radius:12px;padding:10px 13px;margin-bottom:10px}
+.wk b{font-size:22px}.wk span{font-size:12px;color:var(--t2)}
+.pg{border-bottom:1px solid var(--b);padding:9px 0}
+.pg .n{font-size:14px;font-weight:600;margin-bottom:3px;display:flex;justify-content:space-between}.pg .n span{font-weight:400;font-size:12px;color:var(--t3)}
+.pg .l{font-size:12px;color:var(--t2);margin-bottom:4px}
+.pa{display:flex;gap:8px;font-size:13px;line-height:1.35;padding:3px 0}.pa i{font-style:normal;color:var(--ac);white-space:nowrap;font-size:12px;min-width:74px}
+.foot{display:flex;gap:8px;margin-top:12px}.foot .btn{flex:1;text-align:center;padding:10px 0;font-size:14px}
+.note{background:#2A2418;border:1px solid #4A3B1C;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45}
+.note .w{font-size:12px;color:var(--amber);margin-bottom:4px}
+.mail{background:var(--s);border-radius:14px;padding:13px;font-size:13.5px;line-height:1.5}
+.mail .h{font-size:12px;color:var(--t3);border-bottom:1px solid var(--b);padding-bottom:7px;margin-bottom:9px}
+.mail .h b{color:var(--t2);font-weight:500}
+.mail ul{margin:4px 0 6px;padding-left:16px}
+.why{font-size:12px;color:var(--t3);margin:10px 2px}
+.tab{display:flex;justify-content:space-around;align-items:center;border-top:1px solid var(--b);padding:10px 30px 28px;background:#121212;font-size:12px;color:var(--t3)}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:3px;width:70px}.tab .i{font-size:21px}.tab .on{color:var(--t)}
+.plus{width:56px!important;height:56px;border-radius:50%;background:var(--t);color:#111;font-size:32px;justify-content:center!important;margin-top:-20px}
+</style></head><body>
+<div class="wrap">
+
+<div><p class="lab">1 · Morning: goals in sight, today's one small action proposed</p>
+<div class="ph"><div class="sb"><span>7:30</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>Your goals</h1><p class="sub">Monday 30 Nov · week 9 of 12 · score 64% last week</p>
+  <div class="gl"><div class="gt">Make 5 Lac Kilos of STG Leaf<span>by Dec 2027</span></div>
+    <div class="bar"><i style="width:31%"></i></div>
+    <div class="ev"><b>1.55 lac kg</b> to date · +4,200 kg yesterday · from Sandeep's daily report</div>
+    <div class="na"><div class="x">Call Mr. Rao about the drainage plan<small>11:30, a free slot</small></div><span class="btn s">Accept</span><span class="btn g">Swap</span></div></div>
+  <div class="gl"><div class="gt">Sell LifeOS to 10 Owners<span>by Mar 2027</span></div>
+    <div class="bar"><i style="width:10%"></i></div>
+    <div class="ev"><b>1 signed</b> · 3 demos held · 1 offer out (Deven)</div>
+    <div class="na"><div class="x">Send Deven the one-page offer<small>draft ready from your pricing notes</small></div><span class="btn s">Look</span></div></div>
+  <div class="gl"><div class="gt">Build a Sales Organization for BTW<span>by Dec 2027</span></div>
+    <div class="ev stall">No action in 9 days</div>
+    <div class="na"><div class="x">List the 3 sales roles you'd hire first<small>15 min · 17:00</small></div><span class="btn s">Accept</span><span class="btn g">Swap</span></div></div>
+  <div class="gl"><div class="gt">Begin Internal Audit for Ghillidary<span>by Mar 2027</span></div>
+    <div class="ev"><b>Auditor shortlist</b> made on 27 Nov</div>
+    <div class="na"><div class="x">Email the 2 shortlisted auditors<small>drafts ready</small></div><span class="btn s">Look</span></div></div>
+  <div class="gl"><div class="gt">Use FamilyOfficeOS for all investments<span>by Jan 2027</span></div>
+    <div class="bar"><i style="width:55%"></i></div>
+    <div class="ev"><b>11 of 20</b> holdings entered · from FamilyOfficeOS</div></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div class="plus">+</div><div><span class="i">⇣</span>Inbox</div></div>
+</div></div>
+
+<div><p class="lab">2 · Sunday: the week drafted for you; approve in 10 minutes</p>
+<div class="ph"><div class="sb"><span>18:00</span><span>●●● ▮</span></div>
+<div class="scr">
+  <div class="hd"><span>‹ Today</span><span>Week 10 of 12</span></div>
+  <h1 style="font-size:23px">Next week, drafted</h1><p class="sub">From what moved this week. Edit anything; nothing is booked until you approve.</p>
+  <div class="wk"><span>This week's score</span><b>64%</b><span>7 of 11 actions · last week 71%</span></div>
+  <div class="pg"><div class="n">Make 5 Lac Kilos <span>on track</span></div><div class="l">Done: drainage walk, infilling count. Missed: Rao call.</div>
+    <div class="pa"><i>Mon 11:30</i>Call Mr. Rao about the drainage plan</div><div class="pa"><i>Thu 10:00</i>Review the plucking round with the manager</div></div>
+  <div class="pg"><div class="n">Sell LifeOS <span>1 of 10</span></div><div class="l">Done: demo for Deven. Missed: the offer.</div>
+    <div class="pa"><i>Mon 09:30</i>Send Deven the one-page offer (draft ready)</div><div class="pa"><i>Wed 16:00</i>Demo for Amit Mukherjee (asked on 28 Nov)</div></div>
+  <div class="pg"><div class="n">Sales Organization for BTW <span class="stall">stalled 9 days</span></div><div class="l">Nothing done. Smallest next step proposed.</div>
+    <div class="pa"><i>Tue 17:00</i>List the 3 sales roles you'd hire first (15 min)</div></div>
+  <div class="pg"><div class="n">Internal Audit, Ghillidary <span>on track</span></div>
+    <div class="pa"><i>Mon</i>Email the 2 shortlisted auditors (drafts ready)</div></div>
+  <div class="foot"><span class="btn s">Approve and book</span><span class="btn">Edit</span></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div class="plus">+</div><div><span class="i">⇣</span>Inbox</div></div>
+</div></div>
+
+<div><p class="lab">3 · Keeping the routine: a gentle restart, and the partner summary</p>
+<div class="ph"><div class="sb"><span>19:10</span><span>●●● ▮</span></div>
+<div class="scr">
+  <div class="note"><div class="w">Your routine slipped</div>No Sunday plan and no ticks since Thursday. Want a 5-minute restart? I've drafted it from where things stood.<div style="margin-top:9px"><span class="btn s">Restart now</span> <span class="btn g">Not this week</span></div></div>
+  <div class="hd" style="padding-top:0"><span>Weekly summary for your partner</span><span></span></div>
+  <div class="mail">
+    <div class="h"><b>To</b> Your forum partner (you choose who)<br><b>Subject</b> Jai · week 9 of 12</div>
+    Score <b>64%</b> (71% last week).
+    <ul><li>Wins: Deven demo; drainage walk at Ghillidary; auditor shortlist.</li><li>Missed: Deven's offer; BTW sales roles (9 days stalled).</li><li>Next week: send the offer Monday; Amit demo Wednesday; list the sales roles Tuesday.</li></ul>
+    Ask me about the sales roles on Thursday.
+  </div>
+  <p class="why">Sent only after your OK. You chose what your partner sees: scores, wins, misses and next week; no figures from the estates.</p>
+  <div class="foot"><span class="btn s">Send</span><span class="btn">Edit</span></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div class="plus">+</div><div><span class="i">⇣</span>Inbox</div></div>
+</div></div>
+
+</div>
+</body></html>
