@@ -3,9 +3,10 @@
 ## The loop
 
 1. **Backlog.** Every piece of work is a GitHub issue with acceptance tests. Issues labelled `ready` are built, lowest number first. An issue that says `**Needs:** #a` waits until #a is closed.
-2. **Runner.** `./scripts/run-issues.sh` on the Mac picks the next ready issue and runs Claude Code (Opus) on it in rounds until it is done or blocked. Issues are built in **batches of three** on one branch, each with its own commits and its own local tests.
+2. **Runner.** `./scripts/run-issues.sh` on the Mac picks the next ready issue and runs Claude Code on it in rounds until it is done or blocked; the last round uses `STRONG_MODEL` (Opus). Issues are built in **batches of three** on one branch, each with its own commits and its own local tests.
 3. **Pull request.** A full batch becomes one pull request that closes its three issues. While GitHub tests it, the next batch is already being built on top of it, so nothing waits.
-4. **CI.** GitHub Actions runs the full unit suite, the scan and the acceptance walk (`tools/acceptance.mjs`, one job per place side by side: Today, Brain, Goals, Library, Review, Settings, Phone and the tooling) on the pull request (`.github/workflows/ci.yml`). A failed walk uploads its screenshots and logs as an artifact of the run. If CI fails, the runner stops between issues, has Claude fix that batch, and carries the fix into the batch in progress.
+4. **CI.** GitHub Actions runs the full unit suite, the scan and the acceptance walk (`tools/acceptance.mjs`, one job per place side by side: Today, Brain, Goals, Library, Review, Settings, Phone and the tooling) on the pull request (`.github/workflows/ci.yml`). A failed walk uploads its screenshots and logs as an artifact of the run. If CI fails, the runner reruns the failed checks once (a flaky check passes the second time; it is noted in `build-logs/flaky.log`), then has Claude fix that batch, up to three tries, the last with `STRONG_MODEL` (Opus), and carries the fix into the batch in progress.
+   - **It keeps going.** A batch that still fails is **parked**: its pull request stays open, its issues get `blocked` and a comment saying why, and the batch in progress is moved off it onto main (or, if it cannot be moved, its issues are built again from main). An issue whose **Needs:** names a parked issue waits. A clash with main is merged by Claude; a merge that leaves conflict markers is thrown away and that batch is parked. A finished batch branch with no pull request, from a run that was cut off, gets one when the runner starts. The runner stops only for what needs you: a sign-in, Docker, a dirty tree.
    - **Tests on the Mac stay short.** The whole acceptance walk runs only on GitHub: on the Mac it refuses to start under the runner. A fix round reruns only the checks that failed (`--only=`). A round in which no file or commit changes for 20 minutes (`QUIET_LIMIT`), almost always a long test run, is stopped; its work is committed and pushed, and GitHub tests it.
 5. **Merge.** When CI is green, the runner merges (a merge commit, so stacked batches stay clean) and the issues close. Set `AUTO_MERGE=0` to merge yourself; `BATCH_SIZE=1` goes back to one pull request per issue.
 6. **Deploy.** This stays manual: on the server, pull, migrate, build, restart. Later, bench_updater (#2) will do it.
@@ -41,7 +42,7 @@ The Mac must stay on and awake, with Docker Desktop running; the script keeps it
 | `ready` | Agreed; the runner may build it |
 | `in-progress` | The runner is on it |
 | `in-review` | Done and green; waiting for you to merge (only when the merge did not happen) |
-| `blocked` | The runner stopped; the issue's last comment says why. Answer on the issue and remove the label to retry |
+| `blocked` | The issue could not be finished, or its batch was parked; the issue's last comment says why. The runner carries on with the rest. Answer on the issue (or fix and merge the parked pull request) and remove the label to retry |
 | `needs-decision` | Waiting for a decision from you before it can be built |
 | `phase-1` … `phase-4` | Order of the plan |
 
