@@ -7,7 +7,7 @@ from pypika import Field
 
 def execute():
 	carried_to_open()
-	if frappe.db.has_column("Life Task", "delegated_to"):
+	if delegated_to_column():
 		delegated_to_hand_off()
 
 
@@ -15,6 +15,11 @@ def carried_to_open():
 	"""Every Carried task is To do again; the month's review reads carrying from the date's history."""
 	t = frappe.qb.DocType("Life Task")
 	frappe.qb.update(t).set(t.status, "Open").set(t.completed_on, None).where(t.status == "Carried").run()  # nosemgrep: frappe-semgrep-rules.rules.frappe-missing-permission-check -- a one-off patch over every space
+
+
+def delegated_to_column() -> bool:
+	"""Whether the old `delegated_to` column is still in the table. Read from the database each time: `frappe.db.has_column` caches the table's columns."""
+	return bool(frappe.db.sql("show columns from `tabLife Task` like 'delegated_to'"))  # schema query: has_column caches, and qb has no SHOW COLUMNS
 
 
 def delegated_to_hand_off():
