@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS: Done for you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/38aec00adfbf648c35c6e8524f71089f">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7CB7FF}a:hover{color:#A9CFFF}
+</style>
+</helmet>
+<main class="s" style="font-family:Inter,system-ui,sans-serif;color:#EDEDED">
+<div class="b">
+<div class="top"><a href="D13-Today.dc.html">‹ Back</a><span></span></div>
+<h1 class="t">Done for you</h1>
+<p class="sub">Today, on my own. Undo anything for 7 days.</p>
+<div>
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="6"><div class="row"><div class="x" style="{{ it.st }}">{{ it.text }}<div class="m">{{ it.why }}</div></div><sc-if value="{{ it.canUndo }}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{ it.undo }}">Undo</button></sc-if><sc-if value="{{ it.undone }}" hint-placeholder-val="{{ false }}"><span class="m">Undone</span></sc-if><sc-if value="{{ it.sent }}" hint-placeholder-val="{{ false }}"><span class="m">Sent</span></sc-if></div></sc-for>
+</div>
+</div>
+<nav class="tab" aria-label="Main"><a href="D13-Today.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-7 9 7v9H15v-6H9v6H3z"></path></svg><span>Today</span></a><a href="D16-Tell.dc.html" class="plus" aria-label="Tell me anything">+</a><a href="D17-Inbox.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4zM4 13h4l2 3h4l2-3h4"></path></svg><span>Questions · 3</span></a></nav>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const u = st.undone || {};
+const base = [
+{ t: 'Sent the reply to Kunal', w: 'You tapped Send · 9:42', sent: true },
+{ t: 'Filed 23 emails to BTW and Tea & Coffee', w: 'Linked to 9 people' },
+{ t: 'Moved "Saffron Cup report" to Thursday', w: 'Tuesday has 5 meetings' },
+{ t: 'Added Foxin go-live to your calendar', w: "From Subhangee's email" },
+{ t: 'Marked "Board pack draft" done', w: 'Subhangee replied that she has it' },
+{ t: 'Linked Amit Mukherjee to Unigrow', w: 'Same email domain' }
+];
+return { items: base.map((it, i) => ({ text: it.t, why: it.w, sent: !!it.sent, undone: !!u[i], canUndo: !it.sent && !u[i], st: u[i] ? 'text-decoration:line-through;color:#8A8A8A' : '', undo: () => this.setState({ undone: Object.assign({}, u, { [i]: true }) }) })) };
+}
+}
+</script>
+</body>
+</html>

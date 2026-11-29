@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS: Check what I set up</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/38aec00adfbf648c35c6e8524f71089f">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7CB7FF}a:hover{color:#A9CFFF}
+</style>
+</helmet>
+<main class="s" style="font-family:Inter,system-ui,sans-serif;color:#EDEDED">
+<div class="b">
+<div class="top"><a href="O05-FirstDay.dc.html">‹ Today</a><span></span></div>
+<h1 class="t2">Here's what I set up</h1>
+<p class="sub">Tap anything that's wrong. Everything else stays.</p>
+<div class="lab">Areas · tap to switch off</div>
+<div class="btns">
+<sc-for list="{{ areas }}" as="a" hint-placeholder-count="5"><button class="{{ a.cls }}" style="{{ a.st }}" onClick="{{ a.flip }}" aria-pressed="{{ a.on }}">{{ a.label }}</button></sc-for>
+</div>
+<div class="lab">People · star who I must never miss</div>
+<div>
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="4"><div class="row"><span class="av">{{ p.init }}</span><div class="x">{{ p.name }}<div class="m">{{ p.co }}</div></div><button class="btn g" style="font-size:20px;color:#E0A33B" onClick="{{ p.flip }}" aria-label="Star {{ p.name }}" aria-pressed="{{ p.on }}">{{ p.mark }}</button></div></sc-for>
+</div>
+<div class="lab"><span>Open loops · 11</span><button class="btn g" style="min-height:28px;padding:0 4px" onClick="{{ toggleLoops }}">{{ loopsLabel }}</button></div>
+<div class="m">4 you promised · 5 waiting on others · 2 asked of you</div>
+<sc-if value="{{ loopsOpen }}" hint-placeholder-val="{{ false }}">
+<div class="card" style="gap:4px">
+<div class="row"><div class="x">Send Ghillidary numbers to Kunal<div class="m">You promised · email 18 Nov</div></div></div>
+<div class="row"><div class="x">Stock check from Prerna and Anindita<div class="m">Waiting · email 24 Nov</div></div></div>
+<div class="row" style="border:0"><div class="x">Proposal date for Amit<div class="m">Asked of you · email 26 Nov</div></div></div>
+</div>
+</sc-if>
+<div style="flex:1"></div>
+<a class="btn p w" href="D13-Today.dc.html">Looks right</a>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const off = st.off || {};
+const star = st.star || { 0: true, 1: true };
+const names = ['BTW', 'Tea & Coffee', 'CIS board', 'Family and home', 'Money'];
+const ppl = [['S', 'Subhangee', 'BTW'], ['KM', 'Kunal Minotra', 'Ghillidary'], ['PD', 'Prerna David', 'Saffron Cup'], ['AM', 'Amit Mukherjee', 'Unigrow']];
+return {
+areas: names.map((n, i) => ({ label: n, on: off[i] ? 'false' : 'true', cls: off[i] ? 'chip' : 'chip a', st: (off[i] ? 'text-decoration:line-through;color:#8A8A8A;' : '') + 'border:0;font:inherit;font-size:14px;padding:8px 12px', flip: () => this.setState({ off: Object.assign({}, off, { [i]: !off[i] }) }) })),
+people: ppl.map((p, i) => ({ init: p[0], name: p[1], co: p[2], on: star[i] ? 'true' : 'false', mark: star[i] ? '★' : '☆', flip: () => this.setState({ star: Object.assign({}, star, { [i]: !star[i] }) }) })),
+loopsOpen: !!st.loops,
+loopsLabel: st.loops ? 'Hide' : 'See them',
+toggleLoops: () => this.setState({ loops: !st.loops })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-29T14:50:28Z"
+ },
+ "title": "Life OS phone app: all screens",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Welcome",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O02-Before.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Before you connect",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O03-Consent.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Provider consent",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O04-Accounts.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Accounts connected",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O05-FirstDay.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today, day one",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O06-Review.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Check what I set up",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "O07-WeekOne.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "One week in: goals",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D13-Today.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Today",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D14-Approve.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Approve a draft",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D15-Done.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Done for you",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D16-Tell.dc.html": {
+   "x": 1410,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Tell me anything",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D17-Inbox.dc.html": {
+   "x": 1880,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Questions",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D18-Task.dc.html": {
+   "x": 2350,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Task",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D19-Week.dc.html": {
+   "x": 2820,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Week",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D20-Month.dc.html": {
+   "x": 3290,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Month",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D21-Person.dc.html": {
+   "x": 3760,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Person",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D22-Goals.dc.html": {
+   "x": 4230,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Goals",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D23-Chat.dc.html": {
+   "x": 4700,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Chat",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "D24-Search.dc.html": {
+   "x": 5170,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Search and library",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "S25-You.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "You",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "S26-Alone.dc.html": {
+   "x": 470,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "What I may do on my own",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "S27-Data.dc.html": {
+   "x": 940,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Your data and usage",
+   "is_interactive": true,
+   "radius": 40
+  },
+  "S28-Accounts.dc.html": {
+   "x": 1410,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "Accounts and sources",
+   "is_interactive": true,
+   "radius": 40
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "O02-Before.dc.html",
+  "O03-Consent.dc.html",
+  "O04-Accounts.dc.html",
+  "O05-FirstDay.dc.html",
+  "O06-Review.dc.html",
+  "O07-WeekOne.dc.html",
+  "D13-Today.dc.html",
+  "D14-Approve.dc.html",
+  "D15-Done.dc.html",
+  "D16-Tell.dc.html",
+  "D17-Inbox.dc.html",
+  "D18-Task.dc.html",
+  "D19-Week.dc.html",
+  "D20-Month.dc.html",
+  "D21-Person.dc.html",
+  "D22-Goals.dc.html",
+  "D23-Chat.dc.html",
+  "D24-Search.dc.html",
+  "S25-You.dc.html",
+  "S26-Alone.dc.html",
+  "S27-Data.dc.html",
+  "S28-Accounts.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": -300,
+   "text": "1 \u00b7 Sign up: connect, then straight to Today",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "row2": {
+   "x": 0,
+   "y": 1000,
+   "text": "2 \u00b7 Every day: Today, approvals, capture, week and month",
+   "kind": "title1",
+   "maxW": 5560
+  },
+  "row3": {
+   "x": 0,
+   "y": 2300,
+   "text": "3 \u00b7 You, settings and states",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "flow": {
+   "x": 0,
+   "y": 3700,
+   "w": 520,
+   "text": "Press Play on Welcome to click through the whole flow. Numbers, dates and drafts are examples; people and areas are from your Life OS.",
+   "fill": "blue"
+  }
+ },
+ "designSystems": []
+}

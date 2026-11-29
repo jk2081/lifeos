@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS: Questions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/38aec00adfbf648c35c6e8524f71089f">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7CB7FF}a:hover{color:#A9CFFF}
+</style>
+</helmet>
+<main class="s" style="font-family:Inter,system-ui,sans-serif;color:#EDEDED">
+<div class="b">
+<h1 class="t">Questions</h1>
+<p class="sub">{{ left }}</p>
+<sc-for list="{{ qs }}" as="q" hint-placeholder-count="3"><div class="card"><div class="m">{{ q.src }}</div><div>{{ q.text }}</div><sc-if value="{{ q.open }}" hint-placeholder-val="{{ true }}"><div class="btns"><sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="2"><button class="btn" onClick="{{ o.pick }}">{{ o.label }}</button></sc-for></div></sc-if><sc-if value="{{ q.done }}" hint-placeholder-val="{{ false }}"><div class="ok">{{ q.result }}</div></sc-if></div></sc-for>
+<div style="flex:1"></div>
+<p class="m" style="text-align:center">Each answer teaches me, so you get fewer of these.</p>
+</div>
+<nav class="tab" aria-label="Main"><a href="D13-Today.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-7 9 7v9H15v-6H9v6H3z"></path></svg><span>Today</span></a><a href="D16-Tell.dc.html" class="plus" aria-label="Tell me anything">+</a><a href="D17-Inbox.dc.html" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4zM4 13h4l2 3h4l2-3h4"></path></svg><span>Questions · 3</span></a></nav>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const a = st.a || {};
+const base = [
+{ src: 'Email from Amit, 27 Nov', text: '"Can someone send the revised scope?" Who should do this?', opts: ['Me', 'Them', 'No one'], res: { Me: 'Added to your to-dos for tomorrow.', Them: "I'll watch for Amit's team to send it.", 'No one': 'Filed. Nothing to do.' } },
+{ src: 'New sender', text: 'anindita@saffroncup.in has written 4 times. Is she at Saffron Cup?', opts: ['Yes', 'Someone else'], res: { Yes: 'Linked Anindita to Saffron Cup.', 'Someone else': "I'll ask you when I know more." } },
+{ src: 'Two contacts', text: 'Amit Mukherjee and A. Mukherjee (Unigrow). Same person?', opts: ['Same', 'Different'], res: { Same: 'Merged into one person.', Different: 'Kept apart.' } }
+];
+const left = base.filter((q, i) => !a[i]).length;
+return {
+left: left ? left + ' left. Only what I could not decide on my own.' : 'All done. Nothing needs you.',
+qs: base.map((q, i) => ({ src: q.src, text: q.text, open: !a[i], done: !!a[i], result: a[i] ? q.res[a[i]] : '', opts: q.opts.map((o) => ({ label: o, pick: () => this.setState({ a: Object.assign({}, a, { [i]: o }) }) })) }))
+};
+}
+}
+</script>
+</body>
+</html>

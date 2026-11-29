@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS: What I may do on my own</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/38aec00adfbf648c35c6e8524f71089f">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7CB7FF}a:hover{color:#A9CFFF}
+</style>
+</helmet>
+<main class="s" style="font-family:Inter,system-ui,sans-serif;color:#EDEDED">
+<div class="b">
+<div class="top"><a href="S25-You.dc.html">‹ Back</a><span></span></div>
+<h1 class="t2">What I may do on my own</h1>
+<p class="sub">Tap a level to change it: Ask me, Tell me after, or Quietly.</p>
+<div class="card">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div class="row"><div class="x">{{ r.label }}</div><button class="{{ r.cls }}" style="border:0;font:inherit;font-size:13px;padding:6px 10px" onClick="{{ r.next }}">{{ r.level }}</button></div></sc-for>
+<div class="row" style="border:0"><div class="x">Pay, book or delete</div><span class="chip">Always ask me</span></div>
+</div>
+<div class="ai">One-tap Send on Today comes later: once you've sent 10 of my drafts without changing them, I'll offer it.</div>
+<div class="lab">When you hear from me</div>
+<div class="card">
+<div class="row"><div class="x">Morning brief</div><span class="chip">7:30 am</span></div>
+<div class="row" style="border:0"><div class="x">Sunday plan</div><span class="chip">6:00 pm</span></div>
+</div>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const lv = st.lv || [2, 1, 1, 1, 0, 0];
+const names = ['Ask me', 'Tell me after', 'Quietly'];
+const labels = ['File and link email', 'Move tasks off a full day', 'Mark done when email confirms', 'Add events from email', 'Send follow-ups I drafted', 'Accept meeting invites'];
+return { rows: labels.map((l, i) => ({ label: l, level: names[lv[i]], cls: lv[i] === 0 ? 'chip' : 'chip a', next: () => { const n = lv.slice(); n[i] = (n[i] + 1) % 3; this.setState({ lv: n }); } })) };
+}
+}
+</script>
+</body>
+</html>
