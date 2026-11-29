@@ -164,6 +164,9 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.99` a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page, at 390 and 1440 px
 - `TODAY.100` a task made from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email (tinted), the digest link opens the digest on that line (tinted, fading), and Back returns to the task, at 390 and 1440 px
+- `TODAY.101` at 1440, 900, 760, 560 and 390 px, with the Drawer open or not, no two ruler labels overlap and today's label is shown
+- `TODAY.102` at the same widths the place-tab row has no horizontal scroll and Day, Week, Month and Year are all visible
+- `TODAY.103` the task pane's add-also-in control reads "also in" with one plus
 - `TODAY.91` the chosen Overview, Goals or Calendar differs from an unchosen one by at least 1.5 to 1 and has the strongest text, in both themes
 - `TODAY.81` in a task's pane the goal picker is searchable: typing part of a goal's title filters it
 - `TODAY.82` Chat: "mark it done" on a task open in the Drawer: the Done list shows the line with Undo and the task leaves the open list

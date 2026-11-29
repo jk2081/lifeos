@@ -12,11 +12,11 @@
       <AreaGuess :task="task" :readonly="!writable" full @confirmed="(t) => { setExtra(t); rec.reload(); emit('changed', task) }" />
       <Badge v-for="a in task.also_in" :key="a" size="lg">also in {{ areaName(a) }}
         <template v-if="writable" #suffix><Button class="!size-4" size="sm" variant="ghost" icon="lucide-x" :label="'Remove also in ' + areaName(a)" @click="save({ also_in: task.also_in.filter((x) => x !== a) })" /></template></Badge>
-      <Pick :model-value="null" :options="areaOptions().filter((o) => o.value !== task.area && !task.also_in.includes(o.value))" placeholder="+ also in"
+      <Pick :model-value="null" :options="areaOptions().filter((o) => o.value !== task.area && !task.also_in.includes(o.value))" placeholder="also in"
         :clearable="false" :disabled="!writable" @update:model-value="(v) => save({ also_in: [...task.also_in, v] })" />
       <Badge v-if="task.goal" size="lg" data-task-goal-chip>{{ task.goal_title || task.goal }}
         <template v-if="writable" #suffix><Button class="!size-4" size="sm" variant="ghost" icon="lucide-x" label="Remove goal" data-task-goal-remove @click="save({ goal: null })" /></template></Badge>
-      <GoalPicker v-else-if="writable" label="" :model-value="''" :options="goalOptions" placeholder="+ goal" data-task-goal-picker @update:model-value="(v) => save({ goal: v || null })" />
+      <GoalPicker v-else-if="writable" label="" :model-value="''" :options="goalOptions" placeholder="goal" data-task-goal-picker @update:model-value="(v) => save({ goal: v || null })" />
     </div></Row>
     <Row v-if="writable && OPEN.includes(task.status) && task.status !== 'Waiting'" class="!items-center" data-task-handoff-row><div class="w-24 flex-none" />
       <Button label="Hand off…" icon-left="lucide-user-round-check" data-task-handoff @click="handOpen = true" /></Row>

@@ -6,7 +6,7 @@
         <template v-for="(t, i) in tabs" :key="t.value">
           <!-- a gap between groups of tabs (Plan: the rhythms, then the lists) -->
           <span v-if="i && t.group && t.group !== tabs[i - 1].group" class="mx-3 h-5 self-center border-l border-outline-gray-2" aria-hidden="true" data-tab-gap />
-          <TabTrigger class="max-md:min-h-11" :value="t.value" :label="t.label" :data-tab="t.value">
+          <TabTrigger class="max-md:min-h-11 max-[389px]:!px-2" :value="t.value" :label="t.label" :data-tab="t.value">
             <template v-if="t.count !== undefined && t.count !== null" #suffix>
               <span class="text-sm tabular-nums text-ink-gray-6" data-tab-count :aria-label="`${t.count} ${t.noun || 'records'}`">{{ t.count }}</span>
             </template>

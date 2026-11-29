@@ -2321,3 +2321,67 @@ print(json.dumps({"item": item.name, "task": s["to_act_on"][1]["task"]}))`).spli
     bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
   }
 }
+
+// Today at narrow widths (issue 169): the ruler thins its labels, the place tabs never scroll, the add-also-in picker has one plus.
+{
+  const NARROW = [1440, 900, 760, 560, 390]
+  const sessions = {}
+  const made = []
+  try {
+    const title = `Narrow ${stamp}`
+    const task = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${title}", "status": "Open"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+    made.push(task)
+    const at = async (width, path) => {
+      sessions[width] ||= await session('owner@lifeos.test', width)
+      const pg = sessions[width].page
+      await sessions[width].open(path)
+      return pg
+    }
+    await check('TODAY.101', `at ${NARROW.join(', ')} px (the Drawer open where it docks) no two ruler labels overlap, and today's label is always shown`, async () => {
+      for (const width of NARROW) {
+        for (const path of ['/life/today/week?mode=calendar', `/life/today/week?mode=calendar&open=task:${task}`]) {
+          const pg = await at(width, path)
+          await pg.locator('[data-ruler] [data-today]').first().waitFor({ timeout: 15000 })
+          await pg.waitForTimeout(300)
+          const boxes = await pg.evaluate(() => [...document.querySelectorAll('[data-ruler] [data-ruler-label]')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, top: r.top, bottom: r.bottom } }))
+          must(boxes.length >= 2, `${width} px: only ${boxes.length} labels`)
+          for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j]
+            must(a.r <= b.l || b.r <= a.l || a.bottom <= b.top || b.bottom <= a.top, `${width} px: "${a.t}" and "${b.t}" overlap`)
+          }
+          must(await pg.locator('[data-ruler-days] [data-today] [data-ruler-label], [data-ruler-days] [data-today] ~ [data-ruler-label]').count() >= 1, `${width} px: today has no label`)
+        }
+      }
+    })
+    await check('TODAY.102', `at ${NARROW.join(', ')} px the place-tab row has no horizontal scroll and Day, Week, Month and Year are all visible`, async () => {
+      for (const width of NARROW) {
+        for (const path of ['/life/today/week?mode=calendar', `/life/today/year?mode=calendar&open=task:${task}`]) {
+          const pg = await at(width, path)
+          await pg.locator('[data-place-tabs]').waitFor({ timeout: 15000 })
+          await pg.waitForTimeout(300)
+          const r = await pg.evaluate(() => {
+            const tabs = document.querySelector('[data-place-tabs]'), row = document.querySelector('[data-place-row]')
+            const inRow = (e) => { const b = e.getBoundingClientRect(), t = row.getBoundingClientRect(); return b.width > 0 && b.left >= t.left - 1 && b.right <= t.right + 1 }
+            return { sw: tabs.scrollWidth, cw: tabs.clientWidth, rsw: row.scrollWidth, rcw: row.clientWidth,
+              seen: ['day', 'week', 'month', 'year'].map((v) => { const e = tabs.querySelector(`[data-tab="${v}"]`); return e && inRow(e) }) }
+          })
+          must(r.sw <= r.cw && r.rsw <= r.rcw, `${width} px: the tabs scroll (${r.sw} > ${r.cw})`)
+          must(r.seen.every(Boolean), `${width} px: a tab is cut off or missing: ${r.seen}`)
+        }
+      }
+    })
+    await check('TODAY.103', `the task pane's add-also-in control reads "also in" with one plus`, async () => {
+      const pg = await at(1440, `/life/today?open=task:${task}`)
+      const pick = pg.locator('[data-pane] button', { hasText: /^\s*also in\s*$/ }).first()
+      await pick.waitFor({ timeout: 15000 })
+      must((await pick.innerText()).trim() === 'also in', 'the text is ' + (await pick.innerText()))
+      const html = await pick.innerHTML()
+      must((html.match(/lucide-plus|<svg/g) || []).length <= 2 && !/lucide-plus.*lucide-plus/s.test(html) && !(await pick.innerText()).includes('+'), 'more than one plus: ' + html.slice(0, 300))
+      must(/plus/.test(html) || await pick.locator('svg').count() >= 1, 'no plus icon: ' + html.slice(0, 300))
+    })
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
+    bench(`for n in ${JSON.stringify(made)}: frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)`)
+  }
+}
