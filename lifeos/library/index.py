@@ -12,7 +12,7 @@ KINDS = {
 }
 COLUMNS = ["name", "creation", "modified", "modified_by", "owner", "docstatus", "idx", "ref_doctype", "ref_name", "space",
 	"area", "also_in_csv", "goal", "record_date", "title", "search_text", "is_archived", "kind", "status", "record_owner",
-	"media_kind", "source_system", "intent", "assistant", "collection", "thumbnail", "vault_locked", "last_opened_on"]
+	"media_kind", "source_system", "intent", "assistant", "collection", "visibility", "thumbnail", "vault_locked", "last_opened_on"]
 NULLABLE = ("last_opened_on",)
 # Characters of a record's text kept for search: transcripts, extracted text, summaries and page Markdown (UX fixes, set 4)
 SEARCH_CAP = 60000
@@ -41,7 +41,7 @@ def build_rows(doc) -> list[dict]:
 		"is_archived": 1 if doc.get("is_archived") else 0,
 		"status": doc.get("status") or "", "record_owner": doc.owner,
 		"record_date": getdate(doc.creation), "title": (doc.get("title") or "")[:255], "search_text": "",
-		"media_kind": "", "source_system": "", "intent": "", "assistant": "", "collection": "", "thumbnail": "",
+		"media_kind": "", "source_system": "", "intent": "", "assistant": "", "collection": "", "visibility": "", "thumbnail": "",
 		"vault_locked": 1 if dt == "Life Vault Document" or doc.get("is_sensitive") else 0,
 	}
 	rows = [base]
@@ -58,6 +58,7 @@ def build_rows(doc) -> list[dict]:
 	elif dt == "Life Note":
 		base["search_text"] = _text(doc.summary, doc.content_md)
 		base["collection"] = doc.collection or "My notes"
+		base["visibility"] = doc.get("visibility") or ""  # for Everyone, or older than issue 173: shown to the space
 		base["last_opened_on"] = doc.get("last_opened_on") or getdate(doc.creation)
 		if doc.page_date:  # a photographed journal page is dated the day it was written
 			base["record_date"] = getdate(doc.page_date)

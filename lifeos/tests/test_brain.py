@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 from unittest import mock
 
 import frappe
@@ -19,7 +20,7 @@ from lifeos.tasks import handoff
 from lifeos.tools.devtools import attach, load_fake_agent, LocalClient, pdf_bytes
 from lifeos.skills import runner, triggers
 from lifeos.tests.base import AGENT, FAMILY, LifeTestCase, OWNER, PRIVATE, SHARED
-from lifeos.tests.helpers import answer, item, NoModel, OldCase, set_key, SKILL, SkillCase, task, text
+from lifeos.tests.helpers import answer, item, NoModel, OldCase, set_key, SKILL, SkillCase, task, text, use
 
 
 def answer_with(area_name, confidence):
@@ -1924,3 +1925,31 @@ class TestLooksDone(SkillCase):
 		got = [r["task"] for r in asks.waiting_for(item)]
 		self.assertEqual(len(got), 10)
 		self.assertEqual(got, list(reversed(mine))[:10])  # newest first
+
+
+class TestGoalClue(SkillCase):
+	"""A person linked to exactly one goal is a clue to which goal their email belongs to (issue 173); never a rule, and the Brain never pins."""
+
+	def filed_goal(self, sender):
+		def model(params):
+			blob = json.dumps(params)
+			m = re.search(r'clue_from_the_sender goal=\\"(\w+)\\"', blob)
+			payload = {"title": "Reply to the email", "area": "Money", **({"goal": m.group(1)} if m else {})}
+			return use("propose", {"kind": "Task", "preview": "Reply to the email", "payload": payload, "confidence": 0.9, "reason": "r"})
+		self.script(model, answer("An email."))
+		item = self.capture(text="Can we meet about the offer?", sender=sender, source_type="Email")
+		self.process(item)
+		got = frappe.get_all("Life Proposal", filters={"inbox_item": item.name}, pluck="payload", limit=5)
+		return [json.loads(p).get("goal") for p in got]
+
+	def test_1_a_person_in_one_goal_is_a_clue_and_a_person_in_three_is_not(self):
+		one = self.make("Life Goal", title="Only goal q173", horizon="Long term")
+		solo = self.make("Life Person", full_name="Solo Sender", email="solo@example.com")
+		self.make("Life Task", title="Send Solo the offer", goal=one.name, waiting_on_person=solo.name, status="Waiting")
+		self.assertEqual(self.filed_goal("Solo Sender <solo@example.com>"), [one.name])
+		busy = self.make("Life Person", full_name="Busy Sender", email="busy@example.com")
+		for n in range(3):
+			g = self.make("Life Goal", title=f"Busy goal {n} q173", horizon="Long term")
+			self.make("Life Task", title=f"Ask Busy {n}", goal=g.name, waiting_on_person=busy.name, status="Waiting")
+		self.assertEqual(self.filed_goal("Busy Sender <busy@example.com>"), [None])
+		self.assertFalse(frappe.db.exists("Life Link", {"to_name": busy.name, "what": "pinned"}))  # the Brain never pins

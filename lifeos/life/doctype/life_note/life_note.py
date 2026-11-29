@@ -12,6 +12,8 @@ class LifeNote(Document):
 		from lifeos import permissions
 
 		self.collection = self.collection or "My notes"
+		if not self.visibility:  # a page you write is Private until you share it (issue 173); the wiki is the space's
+			self.visibility = "Everyone" if self.collection == "Wiki" else "Private"
 		if self.is_new() and not self.last_opened_on:
 			self.last_opened_on = frappe.utils.today()  # a new note counts as opened the day it is made
 		# agents write wiki pages through lifeos.api.wiki only (which logs every change); My notes pages are people's own

@@ -48,9 +48,18 @@ def people_add(name: str, email: str | None = None, company: str | None = None, 
 
 
 @frappe.whitelist(methods=["POST"])
-def notes_save(title: str, body: str, area: str, part: str | None = None, space: str | None = None, source_system: str | None = None, asked_by: str = "agent", owner_message: str | None = None):
-	"""Save a summary or an answer as a note under an area or part."""
-	return notes.save(title, body, area, part, space, source_system, asked_by, owner_message)
+def notes_save(title: str, body: str, area: str | None = None, part: str | None = None, space: str | None = None, source_system: str | None = None, asked_by: str = "agent", owner_message: str | None = None,
+		goal: str | None = None, person: str | None = None):
+	"""Save a summary or an answer as a page under an area or part, a goal or a person. The old name of `pages_save`."""
+	return notes.save(title, body, area, part, space, source_system, asked_by, owner_message, goal, person)
+
+
+@frappe.whitelist(methods=["POST"])
+def pages_save(title: str, body: str, area: str | None = None, part: str | None = None, space: str | None = None, source_system: str | None = None, asked_by: str = "agent", owner_message: str | None = None,
+		goal: str | None = None, person: str | None = None):
+	"""Save a page you wrote (a summary, an answer) for the owner, filed under an area or part, a goal or a person. It is Private to them until they share it.
+	`notes_save` is the same call."""
+	return notes.save(title, body, area, part, space, source_system, asked_by, owner_message, goal, person)
 
 
 @frappe.whitelist(methods=["POST"])

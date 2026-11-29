@@ -11,7 +11,7 @@ from frappe.flow import Agent, ToolContext, tool
 
 from lifeos.ai.tools import Context, run_tool
 
-TOOL_NAMES = ['search', 'read_page', 'get_record', 'list_records', 'counts', 'cycle_state', 'timeline', 'catch_up', 'mail_search', 'mail_thread', 'mail_list_threads', 'digests_read', 'save_attachment', 'create_page', 'update_page', 'add_person', 'save_note', 'make_task', 'finish_task', 'reopen_task', 'merge_tasks', 'message', 'send_message', 'edit_message', 'add_event', 'hand_off', 'find_events', 'add_note', 'cancel_event', 'make_rule']
+TOOL_NAMES = ['search', 'read_page', 'get_record', 'list_records', 'counts', 'cycle_state', 'timeline', 'catch_up', 'mail_search', 'mail_thread', 'mail_list_threads', 'digests_read', 'save_attachment', 'create_page', 'update_page', 'add_person', 'save_note', 'save_page', 'make_task', 'finish_task', 'reopen_task', 'merge_tasks', 'message', 'send_message', 'edit_message', 'add_event', 'hand_off', 'find_events', 'add_note', 'cancel_event', 'make_rule']
 
 
 def _thread_of(session_id: str):
@@ -161,9 +161,15 @@ def add_person(name: str, email: str | None = None, company: str | None = None, 
 
 
 @tool
-def save_note(title: str, body: str, area: str, part: str | None = None, *, ctx: ToolContext) -> dict:
-	"""Save text you wrote as a note under an area (and a part)."""
-	return _run("save_note", ctx, title=title, body=body, area=area, part=part)
+def save_page(title: str, body: str, area: str | None = None, part: str | None = None, goal: str | None = None, person: str | None = None, *, ctx: ToolContext) -> dict:
+	"""Save text you wrote as a page of the owner's, filed under an area (and a part), a goal or a person."""
+	return _run("save_page", ctx, title=title, body=body, area=area, part=part, goal=goal, person=person)
+
+
+@tool
+def save_note(title: str, body: str, area: str | None = None, part: str | None = None, goal: str | None = None, person: str | None = None, *, ctx: ToolContext) -> dict:
+	"""The old name of save_page."""
+	return _run("save_note", ctx, title=title, body=body, area=area, part=part, goal=goal, person=person)
 
 
 @tool

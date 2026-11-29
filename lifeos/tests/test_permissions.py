@@ -31,7 +31,7 @@ class TestSpacePermissions(LifeTestCase):
 	def setUp(self):
 		super().setUp()
 		self.private_note = self.make("Life Note", title="Private note about tea", content_md="secret garden")
-		self.shared_note = self.make("Life Note", space=SHARED, title="Shared shopping note")
+		self.shared_note = self.make("Life Note", space=SHARED, title="Shared shopping note", visibility="Everyone")
 
 	def test_member_can_list_and_read(self):
 		names = frappe.get_list("Life Note", pluck="name", limit=0)
@@ -609,9 +609,9 @@ class TestCleanup(IntegrationTestCase):
 	def test_patches_txt_lists_only_the_search_index_and_chat_patches_and_a_site_installs_and_migrates(self):
 		# issue 98: one patch indexes the records that exist for Global Search; issue 119: one moves Ask's messages to the threads; the schema still comes from the DocTypes
 		lines = [x.strip() for x in (APP_cleanup / "patches.txt").read_text().splitlines()]
-		self.assertEqual([x for x in lines if x and not x.startswith(("#", "["))], ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card", "lifeos.patches.chat_made_sources", "lifeos.patches.join_by_domain"])
-		self.assertEqual(sorted(p.name for p in (APP_cleanup / "patches").glob("*.py")), ["__init__.py", "ask_threads_to_chat.py", "chat_made_sources.py", "index_global_search.py", "join_by_domain.py", "simple_task_card.py"])  # glob order is the file system's
-		self.assertEqual(get_patches_from_app("lifeos"), ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card", "lifeos.patches.chat_made_sources", "lifeos.patches.join_by_domain"])
+		self.assertEqual([x for x in lines if x and not x.startswith(("#", "["))], ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card", "lifeos.patches.chat_made_sources", "lifeos.patches.join_by_domain", "lifeos.patches.notes_into_pages"])
+		self.assertEqual(sorted(p.name for p in (APP_cleanup / "patches").glob("*.py")), ["__init__.py", "ask_threads_to_chat.py", "chat_made_sources.py", "index_global_search.py", "join_by_domain.py", "notes_into_pages.py", "simple_task_card.py"])  # glob order is the file system's
+		self.assertEqual(get_patches_from_app("lifeos"), ["lifeos.patches.index_global_search", "lifeos.patches.ask_threads_to_chat", "lifeos.patches.simple_task_card", "lifeos.patches.chat_made_sources", "lifeos.patches.join_by_domain", "lifeos.patches.notes_into_pages"])
 		install.after_migrate()
 		install.after_migrate()  # again: the schema comes from the DocTypes and setup is repeatable
 

@@ -10,8 +10,8 @@ from frappe import _
 from frappe.query_builder import Order
 from frappe.utils import getdate, nowdate
 
-from lifeos.api import pages
-from lifeos.library import briefs, people as rules, subjects
+from lifeos.api import library, pages
+from lifeos.library import briefs, goal_people, people as rules, subjects
 from lifeos import permissions
 from lifeos.api.timeline import index_where
 from lifeos.api.utils import count_by, descendants, list_query, names_map, page
@@ -151,6 +151,7 @@ def get(name: str):
 		"open": pages.open_work("Life Person", doc, linked), "related": pages.related_people("Life Person", doc, linked),
 		"aliases": split_aliases(doc.aliases), "area": doc.area, "area_name": frappe.db.get_value("Life Area", doc.area, "area_name") if doc.area else None,
 		"organisation": org, "people": [{"name": m.name, "title": m.full_name, "role": m.role or m.relation} for m in members],
+		"goals": goal_people.goals_of(doc.name), "your_pages": library.pages_of("Life Person", doc.name),
 		"wiki": who["page"], "text": who["text"], "mentioned": [{k: v for k, v in r.items() if k != "at"} for r in mentioned], "mentioned_total": total}
 
 

@@ -23,6 +23,7 @@
   "also_in",
   "goal",
   "is_sensitive",
+  "visibility",
   "is_archived",
   "archived_on",
   "archive_reason",
@@ -151,6 +152,13 @@
    "label": "Sensitive",
    "search_index": 1,
    "description": "Follows the Vault rules: hidden from agents unless the space allows it, read by Ask only if the space allows it. Only the space's owner can unmark it."
+  },
+  {
+   "fieldname": "visibility",
+   "fieldtype": "Select",
+   "label": "Visibility",
+   "options": "Private\nShared\nEveryone",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "is_archived",

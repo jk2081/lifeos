@@ -321,7 +321,7 @@ class TestSearch(LifeTestCase):
 
 	def test_outsider_finds_nothing_from_a_private_space(self):
 		secret = self.make("Life Note", title="Obsidianite secret m8", content_md="obsidianite plans")
-		shared = self.make("Life Note", space=SHARED, title="Obsidianite shopping m8")
+		shared = self.make("Life Note", space=SHARED, title="Obsidianite shopping m8", visibility="Everyone")
 		frappe.db.commit()
 		self.assertEqual(sorted(names(find("obsidianite"))), sorted([secret.name, shared.name]))
 		self.as_user(FAMILY)
@@ -543,7 +543,7 @@ class TestSensitive(LifeTestCase):
 		self.assertFalse(frappe.get_list("Life Inbox Item", filters={"name": item.name}))
 
 	def test_only_the_owner_can_unmark(self):
-		note = self.make("Life Note", space=SHARED, title="ux6 family note", content_md="x")
+		note = self.make("Life Note", space=SHARED, title="ux6 family note", content_md="x", visibility="Everyone")
 		self.as_user(FAMILY)
 		library.set_sensitive("Life Note", note.name, 1)  # anyone who may edit can mark
 		self.assertRaises(frappe.PermissionError, library.set_sensitive, "Life Note", note.name, 0)
@@ -1181,3 +1181,70 @@ class TestBrainPagesLiveOnSubjects(LifeTestCase):
 		self.assertEqual([n["text"] for n in got["notes"]], ["He lives in Surat."])
 		self.assertTrue(briefs.stale("Life Person", person.name))
 		self.assertEqual(pages_api.brain("Life Person", person.name)["md"], "He lives in Pune. [1]")  # never edited by hand
+
+
+class TestYourPages(LifeTestCase):
+	"""Notes and pages are one kind of page you write (issue 173): an owner, a visibility, and the patch that makes older notes pages."""
+
+	def test_1_the_patch_makes_a_note_a_page_and_keeps_its_comment_file_and_versions(self):
+		from lifeos.patches import notes_into_pages
+
+		note = library.save(space=PRIVATE, title="Old note q173", content_md="one")
+		frappe.in_test = False  # Frappe skips version history while tests run
+		try:
+			library.save(note=note["name"], content_md="two")
+			library.save(note=note["name"], content_md="three")
+		finally:
+			frappe.in_test = True
+		frappe.get_doc({"doctype": "Comment", "comment_type": "Comment", "reference_doctype": "Life Note", "reference_name": note["name"], "content": "mine"}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "File", "file_name": "a q173.txt", "content": b"hello", "attached_to_doctype": "Life Note", "attached_to_name": note["name"], "is_private": 1}).insert(ignore_permissions=True)
+		frappe.db.set_value("Life Note", note["name"], "visibility", None, update_modified=False)  # as it was before this change
+		count = lambda dt, f: frappe.db.count(dt, f)
+		before = (count("Version", {"ref_doctype": "Life Note", "docname": note["name"]}), count("Comment", {"reference_name": note["name"]}), count("File", {"attached_to_name": note["name"]}),
+			frappe.db.get_value("Life Note", note["name"], ["modified", "content_md", "area", "goal"]))
+		self.assertGreaterEqual(before[0], 2)
+		dry = notes_into_pages.run()
+		self.assertIn(note["name"], dry)
+		self.assertFalse(frappe.db.get_value("Life Note", note["name"], "visibility"))  # a dry run changes nothing
+		self.assertIn(note["name"], notes_into_pages.run(apply=True))
+		after = (count("Version", {"ref_doctype": "Life Note", "docname": note["name"]}), count("Comment", {"reference_name": note["name"]}), count("File", {"attached_to_name": note["name"]}),
+			frappe.db.get_value("Life Note", note["name"], ["modified", "content_md", "area", "goal"]))
+		self.assertEqual(after, before)  # text, filing, history, comment and file are all as they were
+		self.assertEqual(frappe.db.get_value("Life Note", note["name"], "visibility"), "Everyone")  # what it was: the space could read it
+		self.assertEqual(notes_into_pages.run(apply=True), [])  # a second run changes nothing
+
+	def test_2_a_new_page_is_private_and_shared_through_frappe_sharing(self):
+		page = library.save(space=SHARED, title="Pricing q173", content_md="x")
+		self.assertEqual((page["visibility"], page["is_owner"]), ("Private", True))
+		frappe.set_user(FAMILY)
+		self.assertNotIn(page["name"], frappe.get_list("Life Note", filters={"space": SHARED}, pluck="name"))
+		self.assertFalse(frappe.has_permission("Life Note", "read", page["name"]))
+		self.assertNotIn(page["name"], [r["name"] for r in library.list(space=SHARED)["notes"]])  # nor in the Library's list
+		frappe.set_user(OWNER)
+		person = self.make("Life Person", space=SHARED, full_name="Family q173", user=FAMILY)
+		shared = library.set_visibility(page["name"], "Shared", [person.name])
+		self.assertEqual([u["user"] for u in shared["shared_with"]], [FAMILY])
+		self.assertTrue(frappe.db.exists("DocShare", {"share_doctype": "Life Note", "share_name": page["name"], "user": FAMILY}))
+		frappe.set_user(FAMILY)
+		self.assertIn(page["name"], frappe.get_list("Life Note", filters={"space": SHARED}, pluck="name"))
+		self.assertIn(page["name"], [r["name"] for r in library.list(space=SHARED)["notes"]])
+		self.assertFalse(frappe.has_permission("Life Note", "write", page["name"]))  # shared to read, not to change
+		frappe.set_user(OWNER)
+		back = library.set_visibility(page["name"], "Private")
+		self.assertEqual((back["visibility"], back["shared_with"]), ("Private", []))
+		self.assertFalse(frappe.db.exists("DocShare", {"share_doctype": "Life Note", "share_name": page["name"]}))
+		everyone = library.set_visibility(page["name"], "Everyone")
+		frappe.set_user(FAMILY)
+		self.assertTrue(frappe.has_permission("Life Note", "read", everyone["name"]))
+
+	def test_3_pages_of_a_goal_person_and_area_and_the_old_save_names(self):
+		from lifeos.tools import notes
+
+		goal = self.make("Life Goal", title="Sell it q173", horizon="Long term")
+		person = self.make("Life Person", full_name="Deven q173")
+		mine = library.save(space=PRIVATE, title="Offer q173", content_md="x", goal=goal.name)
+		library.save(space=PRIVATE, title="About him q173", content_md="x", person=person.name)
+		self.assertEqual([p["name"] for p in library.pages_of("Life Goal", goal.name)], [mine["name"]])
+		self.assertEqual([p["title"] for p in library.pages_of("Life Person", person.name)], ["About him q173"])
+		out = notes.save("Call q173", "notes", goal="Sell it q173", person="Deven q173", space=PRIVATE)
+		self.assertEqual((out["goal"], out["person"]), (goal.name, person.name))

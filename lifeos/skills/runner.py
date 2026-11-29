@@ -259,6 +259,7 @@ def _blocks_of(item, with_files=True, extra_files=()):
 		parts.append(f"<sender>{_data(item.sender)}</sender>")
 	parts += _decided_like(item)
 	parts += _waiting_like(item)
+	parts += _goal_clue(item)
 	blocks, unread = [], []
 	read = extract.ensure("Life Inbox Item", item.name) if with_files else {}  # the files are read on this server first, if the job has not yet
 	for f in [*(files.attachments("Life Inbox Item", item.name) if with_files else []), *extra_files]:
@@ -294,6 +295,18 @@ def _waiting_like(item) -> list:
 	if not got:
 		return []
 	return ["<waiting_tasks_on_this_thread>", *[f"<task id=\"{g['task']}\">{_data(g['title'])} (waiting on {_data(g['waiting_on'] or '')})</task>" for g in got], "</waiting_tasks_on_this_thread>"]
+
+
+def _goal_clue(item) -> list:
+	"""When the sender is a known person who is in exactly one open goal (issue 173), say so: a clue to the goal the email belongs to, never a rule."""
+	from lifeos.library import goal_people
+
+	if not item.get("space") or item.get("name") == "EXAMPLE" or item.get("is_sensitive") or item.get("vault_document"):
+		return []
+	clue = goal_people.clue_for(item)
+	if not clue:
+		return []
+	return [f'<clue_from_the_sender goal="{clue["goal"]}">The sender is linked to one goal only: {_data(clue["title"])}. Use it as a hint, not a rule; the content decides.</clue_from_the_sender>']
 
 
 def _scheduled_blocks(space):
