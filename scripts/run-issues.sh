@@ -354,17 +354,37 @@ open_batch_pr() {
     exit 1
   fi
   git push -q -u origin "$BATCH_BRANCH" 2>>"$LOG_DIR/issues.log"
-  local body="$LOG_DIR/pr-$BATCH_BRANCH.md" titles="" n
+  local body="$LOG_DIR/pr-$BATCH_BRANCH.md" title="" n part summary after todo=""
+  # each part starts with "Summary:" and "After update:" lines (docs/ISSUE_RULES.md); the top of the pull request is built from them
   {
-    echo "Built by \`scripts/run-issues.sh\`: $(count "$BATCH_ISSUES") issues, each with its own commits and local tests."; echo
+    echo "## In short"; echo
+    for n in $BATCH_ISSUES; do
+      part="$LOG_DIR/pr-part-$n.md"
+      summary=$(sed -n 's/^Summary: *//p' "$part" 2>/dev/null | head -1)
+      [ -z "$summary" ] && summary=$(gh issue view "$n" -R "$REPO" --json title -q .title)
+      echo "- **#$n** $summary"
+    done
+    echo
+    for n in $BATCH_ISSUES; do
+      after=$(sed -n 's/^After update: *//p' "$LOG_DIR/pr-part-$n.md" 2>/dev/null | head -1)
+      case "$(echo "$after" | tr 'A-Z' 'a-z' | tr -d ' .')" in ""|nothing) ;; *) todo="$todo- **#$n** $after"$'\n' ;; esac
+    done
+    echo "## After you update the live site"; echo
+    if [ -n "$todo" ]; then printf '%s\n' "$todo"; else echo "Nothing to do: no data patches, commands or settings."; echo; fi
     for n in $BATCH_ISSUES; do
       echo "## #$n: $(gh issue view "$n" -R "$REPO" --json title -q .title)"; echo
-      cat "$LOG_DIR/pr-part-$n.md" 2>/dev/null | grep -v '^Closes #'; echo
+      grep -v -e '^Closes #' -e '^Summary:' -e '^After update:' "$LOG_DIR/pr-part-$n.md" 2>/dev/null | sed '/./,$!d'; echo
     done
     for n in $BATCH_ISSUES; do echo "Closes #$n"; done
   } > "$body"
-  for n in $BATCH_ISSUES; do titles="$titles, #$n"; done
-  gh pr create -R "$REPO" --base main --head "$BATCH_BRANCH" --title "Issues ${titles#, }" --body-file "$body" >/dev/null
+  # the title: the issues' summaries, shortened to fit
+  for n in $BATCH_ISSUES; do
+    summary=$(sed -n 's/^Summary: *//p' "$LOG_DIR/pr-part-$n.md" 2>/dev/null | head -1)
+    [ -z "$summary" ] && summary=$(gh issue view "$n" -R "$REPO" --json title -q .title)
+    title="$title; #$n ${summary%%[.:;(]*}"
+  done
+  title="${title#; }"; [ ${#title} -gt 120 ] && title="${title:0:117}..."
+  gh pr create -R "$REPO" --base main --head "$BATCH_BRANCH" --title "$title" --body-file "$body" >/dev/null
   PENDING_PR=$(gh pr list -R "$REPO" --head "$BATCH_BRANCH" --state open --json number -q '.[0].number')
   PENDING_BRANCH="$BATCH_BRANCH"; PENDING_ISSUES="$BATCH_ISSUES"
   BATCH_BRANCH=""; BATCH_ISSUES=""

@@ -29,7 +29,31 @@ From 20 November 2026, build work comes from GitHub issues in `jk2081/lifeos`, n
 4. Review the whole diff (`git diff main...HEAD`) against `.claude/skills/frappe-code-review` and fix what it finds.
 5. Record anything that differs from the issue in `DECISIONS.md` under "Issue <n>". Add a line for the issue to `STATUS.md`.
 6. Commit. Then write the result file, which is git-ignored:
-   - `.issue/result` with the single word `done`, and `.issue/pr.md` with the pull request text: what changed, how it was tested, the issue's acceptance list ticked, "Found, not fixed", and a last line `Closes #<n>`.
+   - `.issue/result` with the single word `done`, and `.issue/pr.md` with this issue's part of the pull request, in exactly the shape below. The owner reads it to decide whether to update the live site, so write for him first and for a reviewer second.
+
+     ```
+     Summary: <one line, plain words, what the owner will see or what changes for him; no code names>
+     After update: <what the owner must do or know after updating the live site: a data patch and what it changes, a command to run, a setting to set; or exactly "nothing">
+
+     ### What you'll see
+     - <where to look, what is different, in plain words: "Today › Week › Goals groups goals under Career, Mind and Money">
+
+     ### How it works
+     - <the technical change for a reviewer: files, methods, patches, new fields>
+
+     ### Decisions
+     - <anything that differs from the issue, one line each with the reason (also in DECISIONS.md); or "None">
+
+     ### Tests
+     - <one line: the unit tests and acceptance checks added or changed, and that they pass at 390 and 1440 px>
+
+     ### Found, not fixed
+     - <only problems that are new or that this issue revealed; or "None". Do not list tests that also fail on main: those are known.>
+
+     Closes #<n>
+     ```
+
+     No heading with the issue's number or title (the runner adds it), no ticked acceptance list (Tests says it), and no "Built by" line.
    - or `.issue/result` with `blocked` and `.issue/blocked.md` saying why and what the owner must decide or do. Commit whatever is useful first.
 
 The runner pushes the branch, opens the pull request and waits for CI. If CI fails, you will be started again with the failure log: fix it on the same branch.
