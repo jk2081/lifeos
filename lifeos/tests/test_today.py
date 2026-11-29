@@ -8,6 +8,7 @@ from lifeos.calendar import calendar_data
 from lifeos.goals import cycles as rules, rhythms, year_plan as plan
 from lifeos.api import calendar as cal, dashboard as dash, goals, tasks, today as today_api
 from lifeos import permissions
+from lifeos.tools import seed
 from lifeos.tests.base import AGENT, LifeTestCase, OWNER, PRIVATE
 from lifeos.tests.helpers import task
 
@@ -453,6 +454,35 @@ class TestDashboard(LifeTestCase):
 		self.assertIn("last week 100%", cards["score"]["sub"])
 		self.assertEqual([p["key"] for p in out["panels"]], ["goals", "goal-work"])
 		self.assertEqual(out["panels"][0]["groups"][0]["rows"][0]["ref"], f"goal:{self.goal.name}")
+
+	def goal_groups(self):
+		return dash.get("week", space=PRIVATE, mode="goals")["panels"][0]["groups"]
+
+	def test_goals_group_by_the_top_level_area_with_the_path_on_each_row(self):  # issue 174
+		extra = seed.make_areas(PRIVATE, ["BTW", "Learn"], under={"Learn": "Mind"})
+		focus = self.make("Life Area", area_name="i174 Ghillidary", parent_area=self.areas["Tea"], is_focus=1)
+		self.make("Life Goal", title="i174 profit", area=focus.name, horizon="Year", sort_order=2, target_date=add_days(self.now, 100))
+		self.make("Life Goal", title="i174 btw", area=extra["BTW"], horizon="Year", sort_order=3, target_date=add_days(self.now, 100))
+		self.make("Life Goal", title="i174 learn", area=extra["Learn"], horizon="Year", sort_order=4, target_date=add_days(self.now, 100))
+		self.make("Life Goal", title="i174 career itself", area=self.life["Career"], horizon="Year", sort_order=5, target_date=add_days(self.now, 100),
+			also_in=[{"area": self.life["Mind"]}])
+		groups = self.goal_groups()
+		self.assertEqual([g["area"] for g in groups], ["Career", "Mind"])
+		career = {r["title"]: r for r in groups[0]["rows"]}
+		self.assertEqual(career["i174 profit"]["path"], "Tea › i174 Ghillidary")
+		self.assertEqual(career["i174 btw"]["path"], "BTW")
+		self.assertIsNone(career["i174 career itself"]["path"])
+		self.assertEqual(career["i174 career itself"]["also_in"], "also in Mind")
+		self.assertEqual([r["title"] for r in groups[0]["rows"]][0], "i174 career itself", "no path sorts first")
+		self.assertEqual([r["title"] for r in groups[1]["rows"]], ["i174 learn"], "a goal also in Mind shows once, under Career")
+
+	def test_a_goal_reads_progress_and_date_the_same_way_everywhere(self):  # issue 174
+		self.make("Life Goal", title="i174 no progress", area=self.areas["Tea"], horizon="Year", sort_order=2, target_date="2027-12-31")
+		rows = {r["title"]: r for g in self.goal_groups() for r in g["rows"]}
+		self.assertEqual(rows["i174 no progress"]["sub"], "by 31 Dec 2027")
+		self.assertRegex(rows["i123 fit"]["sub"], r"^\d+% · by \d{1,2} [A-Z][a-z]{2} \d{4}$")
+		for r in rows.values():
+			self.assertNotRegex(r["sub"] or "", r"\d{4}-\d{2}-\d{2}")
 
 	def test_waiting_on_me_counts_tasks_someone_asked_for_and_names_the_oldest(self):  # issue 164
 		sarwan = self.make("Life Person", full_name="Sarwan Rao", kind="Person")

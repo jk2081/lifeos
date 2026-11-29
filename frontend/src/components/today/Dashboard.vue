@@ -23,10 +23,11 @@
           <!-- goals by area: each goal a bar -->
           <template v-if="p.kind === 'goals' && p.groups.length">
             <div v-for="g in p.groups" :key="g.area" class="flex flex-col" data-dash-group>
-              <div v-if="p.groups.length > 1" class="pt-1 text-xs font-semibold uppercase tracking-wide text-ink-gray-6">{{ g.area }}</div>
+              <SectionHead class="pt-1" data-dash-group-head>{{ g.area }}</SectionHead>
               <Row v-for="r in g.rows" :key="r.ref" :pane="r.ref" :label="r.title" class="!block !py-1.5" data-dash-row :data-warn="r.tone === 'warn' || undefined">
-                <div class="flex items-baseline justify-between gap-3"><span class="min-w-0 break-words text-base text-ink-gray-9">{{ r.title }}</span>
+                <div class="flex items-baseline justify-between gap-3"><span class="min-w-0 break-words text-base text-ink-gray-9"><span v-if="r.path" class="text-ink-gray-6" data-dash-path>{{ r.path }} › </span>{{ r.title }}</span>
                   <span class="shrink-0 text-sm tabular-nums" :class="r.tone === 'warn' ? 'text-ink-amber-9' : 'text-ink-gray-6'">{{ r.sub }}</span></div>
+                <div v-if="r.also_in" class="text-sm text-ink-gray-6" data-dash-also>{{ r.also_in }}</div>
                 <Progress v-if="r.percent != null" class="mt-1.5" size="sm" :value="r.percent" :class="r.tone === 'warn' ? '[&>div>div]:!bg-surface-amber-7' : '[&>div>div]:!bg-surface-blue-7'" />
               </Row>
             </div>

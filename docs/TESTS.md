@@ -45,6 +45,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | one assistant: the owner's requests through an agent, the gate, `tasks_add`/`events_add`, Activity's Assistant rows, the name and the failed job | `test_agents.TestOneAssistant`, `test_permissions.TestOnlyTheOwnerIsTheOwner` | `BRAIN.73`, `SETTINGS.45`, `SETTINGS.46` |
 | Chat finishes, reopens and merges tasks, each with Undo (`finish_task`, `reopen_task`, `merge_tasks`) | `test_agents.TestFlow` | `TODAY.82` |
 | Chat writes a message to a person and sends it only on Send or yes (`message`, `send_message`, `edit_message`; the draft card) | `test_agents.TestMessageDrafts` | `TODAY.83` |
+| Goals by area on Today groups by the top-level area, path on each row, "also in", one way to write progress and date | `test_today.TestDashboard` | `TODAY.108` |
 | Chat about this starts a new chat about the record, earlier chats about it are one line above the composer, and a thread always opens at its last message | `test_chat.TestChat` | `TODAY.104`, `TODAY.105`, `TODAY.106` |
 | What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
@@ -169,6 +170,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.104` Chat about this on a task opens a new empty chat with the About chip and focus; the chat is then on the task's Links, at 390 and 1440 px
 - `TODAY.105` a task with two earlier chats shows "2 earlier chats about this" and open lists both
 - `TODAY.106` a long thread opened from History lands on its last message
+- `TODAY.108` Week › Goals: each heading is a top-level area appearing once, each row shows its path and a short date, at 390 and 1440 px
 - `TODAY.107` a task's Related tab groups what is connected by kind and offers + Link something; a goal's Related does not repeat its tasks, at 390 and 1440 px
 - `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.99` a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page, at 390 and 1440 px

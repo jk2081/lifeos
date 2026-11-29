@@ -2503,3 +2503,36 @@ for dt, n in (("Life Task", "${made.task}"), ("Life Note", "${made.note}"), ("Li
     frappe.delete_doc(dt, n, force=1, ignore_permissions=True)`)
   }
 }
+
+{
+  // Week › Goals groups goals by the top-level area, with the path on each row (issue 174)
+  const stamp174 = `${stamp}`
+  const sessions = {}
+  const made = JSON.parse(bench(`import json
+sp = "${SPACE}"
+part = frappe.get_all("Life Area", filters={"space": sp, "is_focus": 0, "parent_area": ("is", "set")}, fields=["name", "area_name", "parent_area"], limit=1)[0]
+goal = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "I174 goal ${stamp174}", "area": part.name, "horizon": "Year", "target_date": "2031-12-31"}).insert(ignore_permissions=True).name
+print(json.dumps({"goal": goal, "part": part.area_name}))`).split('\n').pop())
+  try {
+    for (const width of WIDTHS) {
+      sessions[width] = await session('owner@lifeos.test', width)
+      const pg = sessions[width].page
+      await check('TODAY.108', `${width} px: Week › Goals: each group heading is a top-level area appearing once, and each row shows its path and a short date`, async () => {
+        await sessions[width].open('/life/today/week?mode=goals')
+        await pg.locator('[data-panel="goals"] [data-dash-row]').first().waitFor({ timeout: 15000 })
+        const heads = await pg.locator('[data-panel="goals"] [data-dash-group-head]').allInnerTexts()
+        must(heads.length > 0 && new Set(heads).size === heads.length, 'the headings are ' + heads.join())
+        const row = pg.locator('[data-panel="goals"] [data-dash-row]', { hasText: 'I174 goal' }).first()
+        await row.waitFor({ timeout: 10000 })
+        const text = await row.innerText()
+        must(text.includes(made.part + ' ›'), 'the row has no path: ' + text)
+        must(text.includes('by 31 Dec 2031') && !/\d{4}-\d{2}-\d{2}/.test(text), 'the date is not in the short format: ' + text)
+        must(!heads.includes(made.part), 'a part is a heading: ' + heads.join())
+        must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      })
+    }
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
+    bench(`frappe.delete_doc("Life Goal", "${made.goal}", force=1, ignore_permissions=True)`)
+  }
+}
