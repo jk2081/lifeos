@@ -8,7 +8,13 @@
 # own local tests (docs/ISSUE_RULES.md). A full batch becomes one pull request that closes its issues, so GitHub Actions
 # runs once per batch, not once per issue. While GitHub tests a batch, the next batch is already being built on a branch
 # that starts from it. When the tests pass, the pull request is merged and its issues close. When they fail, the runner
-# stops between issues, has Claude fix that batch on its own branch, and carries the fix into the batch in progress.
+# reruns the failed checks once (a flaky check passes the second time), then has Claude fix that batch on its own
+# branch, up to three tries, the last with STRONG_MODEL, and carries the fix into the batch in progress.
+#
+# The runner keeps going without you. A batch that still fails after the fixes is parked: its pull request stays open,
+# its issues get `blocked` and a comment, and the batch in progress is moved off it onto main. A clash with main is
+# merged by Claude. A finished batch branch left without a pull request (a run that was cut off) gets one at start.
+# It stops only for what needs you: Claude Code or the GitHub CLI signed out, Docker not starting, a dirty tree.
 #
 # A blocked issue gets a comment and the `blocked` label; its work is kept on its own branch (issue-<n>-blocked) and
 # taken out of the batch, so it never holds up the others. An issue whose body says "**Needs:** #a, #b" waits until
@@ -17,6 +23,7 @@
 #
 # Settings (environment variables):
 #   MODEL=opus          the model for Claude Code
+#   STRONG_MODEL=opus   the model for an issue's last round and a batch's last CI fix
 #   BATCH_SIZE=3        issues per pull request (1: one pull request per issue, as before)
 #   AUTO_MERGE=1        merge each pull request when CI passes (0: leave it for you; the next batch waits for your merge)
 #   MAX_ROUNDS=5        rounds per issue before it is marked blocked
@@ -39,6 +46,7 @@ cd "$RUN_ISSUES_ROOT"
 REPO="${REPO:-jk2081/lifeos}"
 MODEL="${MODEL:-opus}"; AUTO_MERGE="${AUTO_MERGE:-1}"; MAX_ROUNDS="${MAX_ROUNDS:-5}"; BATCH_SIZE="${BATCH_SIZE:-3}"
 WAIT_FOR_MORE="${WAIT_FOR_MORE:-0}"; PERMISSION_MODE="${PERMISSION_MODE:-auto}"; QUIET_LIMIT="${QUIET_LIMIT:-1200}"
+STRONG_MODEL="${STRONG_MODEL:-opus}"; STRONG=0
 # tools/acceptance.mjs refuses the whole walk when this is set: GitHub runs it on every pull request
 export LIFEOS_RUNNER=1
 LOG_DIR="build-logs"; mkdir -p "$LOG_DIR"
@@ -101,6 +109,17 @@ for i in issues:
     if all(closed(n) for n in needs):
         print(i["number"]); break
 ' "$REPO" "$BATCH_ISSUES $PENDING_ISSUES"
+}
+
+# The issues in an issue's "**Needs:**" line that are neither closed nor done in a batch, space-separated, or nothing.
+needs_unmet() {
+  local n="$1" need out=""
+  for need in $(gh issue view "$n" -R "$REPO" --json body -q .body | grep -m1 -E '\*\*Needs:\*\*' | grep -oE '#[0-9]+' | tr -d '#'); do
+    case " $BATCH_ISSUES $PENDING_ISSUES " in *" $need "*) continue ;; esac
+    [ "$(gh issue view "$need" -R "$REPO" --json state -q .state)" = CLOSED ] && continue
+    out="$out #$need"
+  done
+  echo "${out# }"
 }
 
 # The state of a pull request's checks: pass, fail or pending.
@@ -212,18 +231,33 @@ Do not stop, restart, remove or change any Docker container, image, volume or ne
 EOF
 }
 
+merge_prompt() {
+  local branch="$1"
+  cat <<EOF
+Nobody is watching this run. Do not ask questions and do not wait for input.
+
+The branch $branch in $REPO holds finished issues (see git log origin/main..HEAD), and it clashes with origin/main. Run git fetch origin, then git merge origin/main, and resolve every conflict so that both sides keep what they meant. Where they truly contradict, the later issue wins (docs/ISSUE_RULES.md); say which and why in the merge commit. Leave no conflict markers.
+Start the local stack as STATUS.md describes, run only the unit modules and acceptance checks (node tools/acceptance.mjs --only=<PLACE>) of the files that clashed, then commit the merge. Do not run the full suites: GitHub runs them on the pull request.
+When the merge is committed, write the single word done to .issue/result. If you cannot resolve it, run git merge --abort, write blocked to .issue/result and the reason to .issue/blocked.md. Then stop.
+Do not stop, restart, remove or change any Docker container, image, volume or network whose name does not start with lifeos-.
+EOF
+}
+merge_prompt_r() { merge_prompt "$1"; }
+
 # Run Claude in rounds until .issue/result exists. Waits out usage limits. Returns 0 on done, 1 on blocked or too many rounds.
 run_rounds() {
   local what="$1" branch="$2" prompt_fn="$3"; shift 3
-  local round=1 started elapsed log short=0 result prompt head0
+  local round=1 started elapsed log short=0 result prompt head0 model
   head0=$(git rev-parse HEAD)
   while [ "$round" -le "$MAX_ROUNDS" ]; do
     log="$LOG_DIR/$(echo "$what" | tr -cs 'A-Za-z0-9' '-')round-$round.log"
-    say "$what, round $round"
+    # the last round, and a fix marked STRONG, get the stronger model: by then the usual one has had its chances
+    model="$MODEL"; { [ "$round" -eq "$MAX_ROUNDS" ] || [ "$STRONG" = 1 ]; } && model="$STRONG_MODEL"
+    say "$what, round $round$([ "$model" != "$MODEL" ] && echo " (with $model)")"
     started=$(date +%s)
     prompt=$("$prompt_fn" "$@" "$round"); rm -f .issue/quiet
     progress "$what" "$round" "$branch" "$started" & local PROGRESS=$!
-    claude -p "$prompt" --model "$MODEL" --permission-mode "$PERMISSION_MODE" --verbose > "$log" 2>&1 & local CLAUDE_PID=$!
+    claude -p "$prompt" --model "$model" --permission-mode "$PERMISSION_MODE" --verbose > "$log" 2>&1 & local CLAUDE_PID=$!
     quiet_watch "$CLAUDE_PID" & local QUIET=$!
     wait "$CLAUDE_PID"
     kill "$QUIET" 2>/dev/null
@@ -274,18 +308,77 @@ merge_pending() {
   git fetch -q origin
 }
 
+# Merge main into a branch. A clash goes to Claude to resolve; returns 1 if it could not be merged cleanly.
+merge_main() {
+  local branch="$1" before
+  git fetch -q origin
+  git checkout -q "$branch"
+  if git merge -q --no-edit origin/main >/dev/null 2>&1; then git push -q origin "$branch" 2>/dev/null; return 0; fi
+  git merge --abort 2>/dev/null
+  notify "$branch clashes with main. Claude is merging it."
+  before=$(git rev-parse HEAD)
+  rm -rf .issue && mkdir -p .issue
+  run_rounds "Merge main into $branch" "$branch" merge_prompt_r "$branch" || true
+  git merge --abort 2>/dev/null
+  # never keep a merge that left conflict markers, or one that did not take main in
+  if ! git merge-base --is-ancestor origin/main HEAD || git grep -qE '^(<<<<<<<|>>>>>>>) ' HEAD -- . 2>/dev/null; then
+    git reset -q --hard "$before" && git push -q -f origin "$branch" 2>/dev/null
+    return 1
+  fi
+  git push -q origin "$branch" 2>/dev/null
+  return 0
+}
+
+# Take the batch being built out of the run when it cannot be merged with main: its work stays on its branch.
+park_batch() {
+  local why="$1" n
+  for n in $BATCH_ISSUES; do
+    gh issue comment "$n" -R "$REPO" --body "Parked: $why. The work is on the branch \`$BATCH_BRANCH\`. The runner carries on with other issues. Answer here and remove the \`blocked\` label to build it again." >/dev/null 2>&1
+    gh issue edit "$n" -R "$REPO" --add-label blocked --remove-label in-review >/dev/null 2>&1
+  done
+  notify "Parked $BATCH_BRANCH ($(hashes "$BATCH_ISSUES")): $why. The runner carries on."
+  BATCH_BRANCH=""; BATCH_ISSUES=""; save_state
+}
+
+# After the tested batch is merged, the batch in progress takes main in, so it carries the fix.
+carry_into_batch() {
+  [ -z "$BATCH_BRANCH" ] && return 0
+  merge_main "$BATCH_BRANCH" || park_batch "it clashes with main and the clash could not be merged"
+  return 0
+}
+
+# A failed check that passes when run again was flaky. Rerun the failed jobs once before anyone fixes anything.
+rerun_failed() {
+  local pr="$1" branch="$2" sha run
+  sha=$(git rev-parse "origin/$branch" 2>/dev/null) || return 1
+  run=$(gh run list -R "$REPO" --commit "$sha" --status failure --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null)
+  [ -z "$run" ] && return 1
+  say "Rerunning the failed checks of pull request #$pr once, in case they were flaky."
+  gh run rerun "$run" -R "$REPO" --failed >/dev/null 2>&1 || return 1
+  sleep 60   # let GitHub mark the rerun as pending before reading the checks
+  [ "$(wait_ci "$pr")" = pass ] || return 1
+  echo "[$(date '+%d %b %H:%M')] pull request #$pr, run $run: failed, then passed on a rerun" >> "$LOG_DIR/flaky.log"
+  return 0
+}
+
 # Fix a failed batch on its own branch, wait for CI again, then carry the fix into the batch being built.
 fix_pending() {
-  local tries=0
+  local tries=0 before_fix
+  if rerun_failed "$PENDING_PR" "$PENDING_BRANCH"; then
+    notify "Pull request #$PENDING_PR passed when its failed checks ran again: they were flaky (build-logs/flaky.log)."
+    merge_pending; carry_into_batch; return 0
+  fi
   while [ "$tries" -lt 3 ]; do
     tries=$((tries + 1))
-    notify "CI failed on pull request #$PENDING_PR. Fixing it (try $tries)."
+    notify "CI failed on pull request #$PENDING_PR. Fixing it (try $tries of 3)."
     git checkout -q "$PENDING_BRANCH"
     rm -rf .issue && mkdir -p .issue && save_ci_failure "$PENDING_BRANCH"
-    local before_fix; before_fix=$(git rev-parse HEAD)
+    before_fix=$(git rev-parse HEAD)
+    [ "$tries" -eq 3 ] && STRONG=1
     if ! run_rounds "CI fix for #$PENDING_PR" "$PENDING_BRANCH" fix_prompt_r "$PENDING_PR" "$PENDING_BRANCH" "$PENDING_ISSUES"; then
-      break
+      STRONG=0; continue
     fi
+    STRONG=0
     # A fix that changed nothing cannot pass: say so instead of re-reading the same failed checks.
     if [ "$(git rev-parse HEAD)" = "$before_fix" ]; then
       echo "The fix round made no change, so the same checks would fail again." > .issue/blocked.md
@@ -293,26 +386,66 @@ fix_pending() {
     fi
     sleep 60   # let GitHub register the new commit's checks before reading them
     if [ "$(wait_ci "$PENDING_PR")" = pass ]; then
-      local fixed="$PENDING_BRANCH"
-      merge_pending
-      if [ -n "$BATCH_BRANCH" ]; then
-        git checkout -q "$BATCH_BRANCH"
-        if ! git merge -q --no-edit "origin/main" 2>/dev/null; then
-          git merge --abort 2>/dev/null
-          notify "The CI fix on $fixed clashes with the batch in progress ($BATCH_BRANCH). Merge main into it by hand, then run this again."
-          exit 1
-        fi
-        git push -q origin "$BATCH_BRANCH" 2>/dev/null
-      fi
-      return 0
+      merge_pending; carry_into_batch; return 0
     fi
   done
-  for n in $PENDING_ISSUES; do
+  park_pending
+}
+
+# A batch that still fails after the fixes is parked, not a reason to stop: its pull request stays open, its issues are
+# marked blocked, and the batch in progress (built on top of it) is moved onto main, so nothing builds on the failure.
+park_pending() {
+  local n why parked="$PENDING_BRANCH" pr="$PENDING_PR" issues="$PENDING_ISSUES"
+  why=$(cat .issue/blocked.md 2>/dev/null || echo "No reason was written.")
+  for n in $issues; do
     gh issue edit "$n" -R "$REPO" --add-label blocked --remove-label in-review >/dev/null 2>&1
+    gh issue comment "$n" -R "$REPO" --body "Parked: pull request #$pr still fails CI after the runner's three fixes. $why The runner carries on with other issues; any that needs this one waits. To finish it: fix the pull request and merge it, then remove the \`blocked\` label." >/dev/null 2>&1
   done
-  gh pr comment "$PENDING_PR" -R "$REPO" --body "CI still fails after the runner's fixes. $(cat .issue/blocked.md 2>/dev/null)" >/dev/null 2>&1
-  notify "Pull request #$PENDING_PR still fails CI. Its issues are marked blocked; the runner stops so nothing builds on top of it."
-  exit 1
+  gh pr comment "$pr" -R "$REPO" --body "Parked: CI still fails after the runner's fixes. $why" >/dev/null 2>&1
+  PENDING_PR=""; PENDING_BRANCH=""; PENDING_ISSUES=""; save_state
+  notify "Pull request #$pr ($(hashes "$issues")) still fails CI. Parked it; the runner carries on without it."
+  [ -z "$BATCH_BRANCH" ] && return 0
+  git fetch -q origin
+  git checkout -q "$BATCH_BRANCH"
+  if git rebase -q --onto origin/main "origin/$parked" "$BATCH_BRANCH" >/dev/null 2>&1; then
+    git push -q -f origin "$BATCH_BRANCH" 2>/dev/null
+    say "Moved $BATCH_BRANCH off the parked batch onto main."
+    return 0
+  fi
+  git rebase --abort 2>/dev/null
+  # It cannot be moved: keep its work for reference and build its issues again from main.
+  git branch -f "$BATCH_BRANCH-on-parked" HEAD && git push -q -f origin "$BATCH_BRANCH-on-parked" 2>/dev/null
+  git push -q origin --delete "$BATCH_BRANCH" 2>/dev/null
+  for n in $BATCH_ISSUES; do gh issue edit "$n" -R "$REPO" --remove-label in-review >/dev/null 2>&1; done
+  # shellcheck disable=SC2206  # issue numbers, split on purpose
+  [ -n "$BATCH_ISSUES" ] && queue=($BATCH_ISSUES "${queue[@]}")
+  say "$BATCH_BRANCH was built on the parked batch and cannot be moved; its issues ($(hashes "$BATCH_ISSUES")) will be built again from main. Its work is on $BATCH_BRANCH-on-parked."
+  git checkout -q main 2>/dev/null
+  BATCH_BRANCH=""; BATCH_ISSUES=""; save_state
+}
+
+# At start: a finished batch branch with no pull request (a run cut off before it opened one) gets its pull request.
+adopt_orphans() {
+  local b n issues saved_branch="$BATCH_BRANCH" saved_issues="$BATCH_ISSUES"
+  git fetch -q --prune origin
+  for b in $(git for-each-ref --format='%(refname:strip=3)' 'refs/remotes/origin/batch-*'); do
+    case "$b" in *-on-parked) continue ;; esac
+    { [ "$b" = "$saved_branch" ] || [ "$b" = "$PENDING_BRANCH" ]; } && continue
+    [ "$(git rev-list --count "origin/main..origin/$b")" -eq 0 ] && continue
+    [ -n "$(gh pr list -R "$REPO" --head "$b" --state all --json number -q '.[].number' 2>/dev/null)" ] && continue
+    issues=""
+    for n in $(git log --format=%s "origin/main..origin/$b" | grep -oE '^#[0-9]+' | tr -d '#' | sort -un); do
+      [ "$(gh issue view "$n" -R "$REPO" --json state,labels -q 'select(.state == "OPEN") | [.labels[].name] | index("in-review") != null' 2>/dev/null)" = true ] && issues="${issues:+$issues }$n"
+    done
+    [ -z "$issues" ] && continue
+    notify "Found $b: $(hashes "$issues") finished but with no pull request. Opening one."
+    git checkout -q -B "$b" "origin/$b"
+    BATCH_BRANCH="$b"; BATCH_ISSUES="$issues"
+    open_batch_pr
+  done
+  BATCH_BRANCH="$saved_branch"; BATCH_ISSUES="$saved_issues"; save_state
+  [ -n "$BATCH_BRANCH" ] && git checkout -q "$BATCH_BRANCH" 2>/dev/null
+  return 0
 }
 
 # Called between issues: merge the tested batch if it passed, fix it if it failed, or do nothing if still running.
@@ -347,11 +480,10 @@ start_batch() {
 open_batch_pr() {
   [ -z "$BATCH_ISSUES" ] && return 0
   wait_pending
-  git checkout -q "$BATCH_BRANCH"
-  if ! git merge -q --no-edit origin/main 2>/dev/null; then
-    git merge --abort 2>/dev/null
-    notify "$BATCH_BRANCH clashes with main. Merge main into it by hand, then run this again."
-    exit 1
+  [ -z "$BATCH_ISSUES" ] && return 0   # parking the batch before it put this one's issues back in the queue
+  if ! merge_main "$BATCH_BRANCH"; then
+    park_batch "it clashes with main and the clash could not be merged"
+    return 0
   fi
   git push -q -u origin "$BATCH_BRANCH" 2>>"$LOG_DIR/issues.log"
   local body="$LOG_DIR/pr-$BATCH_BRANCH.md" title="" n part summary after todo=""
@@ -395,6 +527,8 @@ open_batch_pr() {
 build_issue() {
   local n="$1" title before
   if [ "$(gh issue view "$n" -R "$REPO" --json state -q .state)" = "CLOSED" ]; then say "Issue #$n is already closed. Skipping it."; return; fi
+  local unmet; unmet=$(needs_unmet "$n")
+  if [ -n "$unmet" ]; then notify "Holding back #$n: it needs $unmet, which is not merged yet."; return; fi
   title=$(gh issue view "$n" -R "$REPO" --json title -q .title)
   [ -z "$BATCH_BRANCH" ] && start_batch "$n"
   git checkout -q "$BATCH_BRANCH"
@@ -418,7 +552,7 @@ build_issue() {
   fi
 }
 
-say "Runner started. Model: $MODEL. Batches of $BATCH_SIZE. Auto-merge: $AUTO_MERGE. Up to $MAX_ROUNDS rounds per issue."
+say "Runner started. Model: $MODEL (last tries: $STRONG_MODEL). Batches of $BATCH_SIZE. Auto-merge: $AUTO_MERGE. Up to $MAX_ROUNDS rounds per issue."
 [ -n "$PENDING_PR$BATCH_BRANCH" ] && say "Carrying on: pull request ${PENDING_PR:-none} being tested ($(hashes "$PENDING_ISSUES")), batch ${BATCH_BRANCH:-none} ($(hashes "$BATCH_ISSUES"))."
 trap 'say "Runner stopped."' EXIT
 # Only one runner works at a time, so an `in-progress` label left by a stopped run is stale: clear it, and the issue
@@ -428,7 +562,8 @@ for n in $(gh issue list -R "$REPO" --state open --label in-progress --json numb
 done
 [ -n "$BATCH_BRANCH" ] && git checkout -q "$BATCH_BRANCH" 2>/dev/null
 
-queue=("$@")
+queue=("$@")   # parking a batch can put issues back at the front of this
+adopt_orphans
 done_count=0
 while true; do
   check_pending
