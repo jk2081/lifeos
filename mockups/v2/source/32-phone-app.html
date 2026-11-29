@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Life OS on the phone: five screens</title>
+<!-- Five phone screens at 390 x 844, simple mode (goals and reviews off), dark theme. 1 Today. 2 Quick add in plain language. 3 Inbox: what the Brain needs, one tap each. 4 A task. 5 People: waiting on me, I'm waiting on. Bottom bar: Today, Inbox, +, People, Chat. Task titles from the live site; times, counts and the lock-screen notification are examples. -->
+<style>
+:root{--t:#EDEDED;--t2:#A3A3A3;--t3:#7C7C7C;--b:#2A2A2A;--b2:#3A3A3A;--bg:#262626;--s:#1C1C1C;--page:#0E0E0E;--amber:#E0A33B;--amberbg:#2A2418;--ac:#7CB7FF;--acbg:#1E2430}
+*{box-sizing:border-box}body{margin:0;padding:28px;font-family:Inter,system-ui,sans-serif;color:var(--t);background:#2B2B2B;font-size:15px;width:2160px}
+.wrap{display:flex;gap:26px;align-items:flex-start}
+.lab{font-size:14px;color:#BBB;margin:0 0 10px;width:390px;font-weight:500}
+.ph{width:390px;height:844px;background:var(--page);border-radius:44px;border:8px solid #000;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 6px;font-size:14px;font-weight:600}
+.scr{flex:1;overflow:hidden;padding:6px 18px 0}
+h1{font-size:26px;font-weight:700;margin:6px 0 2px}.sub{font-size:13px;color:var(--t2);margin:0 0 14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.card{background:var(--s);border-radius:14px;padding:10px 12px}.card .k{font-size:12px;color:var(--t2)}.card .v{font-size:22px;font-weight:600}.card .d{font-size:11px;color:var(--t3)}.card .d b{color:var(--amber);font-weight:500}
+.sec{font-size:13px;font-weight:600;color:var(--t2);margin:14px 0 6px;display:flex;justify-content:space-between}
+.r{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--b)}
+.tick{flex:none;width:22px;height:22px;border:1.8px solid var(--t2);border-radius:7px;margin-top:1px}
+.r .t{flex:1;line-height:1.35;font-size:15px}.r .m{font-size:12px;color:var(--t3);margin-top:2px}
+.for{display:inline-block;font-size:11px;color:var(--amber);background:var(--amberbg);border-radius:999px;padding:1px 7px;margin-top:3px}
+.star{color:var(--amber);font-size:15px}
+.chk{background:var(--acbg);border:1px solid #2E3A52;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.chk .m{font-size:12px;color:var(--t2);margin:2px 0 8px}
+.btn{font-size:13px;border-radius:9px;padding:6px 11px;background:var(--bg);border:1px solid var(--b2);color:var(--t);white-space:nowrap;display:inline-block}
+.btn.s{background:var(--t);color:#111;border-color:var(--t)}.btn.g{background:transparent;border-color:transparent;color:var(--t2)}
+.tab{display:flex;justify-content:space-around;align-items:center;border-top:1px solid var(--b);padding:8px 8px 26px;background:#121212;font-size:11px;color:var(--t3)}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px}.tab .i{font-size:20px}.tab .on{color:var(--t)}
+.plus{width:52px!important;height:52px;border-radius:50%;background:var(--t);color:#111;font-size:30px;justify-content:center!important;margin-top:-18px}
+.badge{background:#E5484D;color:#fff;border-radius:999px;font-size:10px;padding:0 5px;margin-left:2px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1A1A1A;border-radius:22px 22px 0 0;padding:14px 18px 30px;border-top:1px solid var(--b2)}
+.grab{width:40px;height:5px;border-radius:3px;background:#444;margin:0 auto 14px}
+.inp{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:17px;line-height:1.35}
+.cur{display:inline-block;width:2px;height:19px;background:var(--ac);vertical-align:-3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.chip{font-size:13px;background:var(--acbg);color:var(--ac);border-radius:999px;padding:4px 10px}
+.chip.p{background:#25202F;color:#C3A9FF}.chip.a{background:#1F2A22;color:#8BD3A2}
+.row2{display:flex;justify-content:space-between;align-items:center}
+.mic{width:40px;height:40px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:18px}
+.q{background:var(--s);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.q .w{font-size:12px;color:var(--t3);margin-bottom:4px}.q .t{font-size:15px;line-height:1.35;margin-bottom:10px}
+.opts{display:flex;gap:6px}.opt{flex:1;text-align:center;font-size:14px;border:1px solid var(--b2);border-radius:10px;padding:8px 0;color:var(--t)}
+.opt.sg{border-color:#4A5E80;color:var(--ac)}.opt small{display:block;font-size:10px;color:var(--t3)}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:4px 0 8px;color:var(--t2);font-size:15px}
+.tt{display:flex;gap:12px;align-items:flex-start;margin:8px 0 4px}.tt h2{font-size:21px;font-weight:700;line-height:1.25;margin:0}
+.sl{font-size:13px;color:var(--t2);margin:0 0 14px 34px}
+.kv{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--b);font-size:15px}.kv span:first-child{color:var(--t3)}
+.wait{background:var(--amberbg);border:1px solid #4A3B1C;border-radius:12px;padding:12px;margin:10px 0}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:12px}.seg span{flex:1;text-align:center;padding:7px 0;border-radius:8px;font-size:13px;color:var(--t2)}.seg .on{background:#444;color:#fff}
+.av{width:34px;height:34px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none}
+.lock{position:absolute;top:56px;left:12px;right:12px;background:rgba(40,40,40,.96);border-radius:18px;padding:11px 13px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.lock .h{display:flex;justify-content:space-between;font-size:11px;color:var(--t2);margin-bottom:3px}
+</style></head><body>
+<div class="wrap">
+
+<div><p class="lab">1 · Today: what to do, who's waiting, one tap to tick</p>
+<div class="ph"><div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>Today</h1><p class="sub">Sunday 29 Nov · 2 meetings</p>
+  <div class="cards">
+    <div class="card"><div class="k">Due today</div><div class="v">4</div><div class="d">2 later this week</div></div>
+    <div class="card"><div class="k">People waiting on me</div><div class="v">3</div><div class="d">oldest <b>6 days</b></div></div>
+  </div>
+  <div class="sec"><span>Your plate</span><span style="color:var(--t3);font-weight:400">4</span></div>
+  <div class="r"><span class="tick"></span><div class="t">Confirm and pay the solar repair estimate<div><span class="for">for Sarwan Rao · 6 days</span></div></div></div>
+  <div class="r"><span class="tick"></span><div class="t">Send the purchase order for sharpening<div><span class="for">for Kunal Minotra · 2 days</span></div></div></div>
+  <div class="r"><span class="tick"></span><div class="t">Follow up with Ravi on the trademark<div class="m">↻ every Monday · 10:00</div></div><span class="star">★</span></div>
+  <div class="r"><span class="tick"></span><div class="t">Read the Ghatia visit report<div class="m">from David Taylor's email</div></div></div>
+  <div class="chk">Check on Prerna and Anindita<div class="m">Chandighat stock ageing review · asked 26 Nov</div><span class="btn">Nudge</span> <span class="btn">Got it</span> <span class="btn g">Take back</span></div>
+  <div class="sec"><span>Meetings</span></div>
+  <div class="r"><div class="t">15:00 LifeOS discussion with Deven</div></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div><span class="i">⇣</span>Inbox<span class="badge">3</span></div><div class="plus">+</div><div><span class="i">◎</span>People</div><div><span class="i">✦</span>Chat</div></div>
+</div></div>
+
+<div><p class="lab">2 · + : write it as you'd say it; dates and people are read instantly</p>
+<div class="ph"><div class="sb"><span>9:42</span><span>●●● ▮</span></div>
+<div class="scr" style="opacity:.35">
+  <h1>Today</h1><p class="sub">Sunday 29 Nov · 2 meetings</p>
+  <div class="r"><span class="tick"></span><div class="t">Confirm and pay the solar repair estimate</div></div>
+  <div class="r"><span class="tick"></span><div class="t">Send the purchase order for sharpening</div></div>
+</div>
+<div class="lock"><div class="h"><span>LIFE OS</span><span>now</span></div><b>Sarwan has waited 6 days</b><br>Confirm and pay the solar repair estimate</div>
+<div class="dim" style="top:auto;height:0"></div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="inp">send PO to Kunal tomorrow 5pm<span class="cur"></span></div>
+  <div class="chips"><span class="chip">Tomorrow · Mon 30 Nov</span><span class="chip">Remind 17:00</span><span class="chip p">Kunal Minotra</span><span class="chip a">Tea &amp; Coffee</span></div>
+  <div class="row2"><span class="mic">🎙</span><span class="btn s" style="padding:9px 18px;font-size:15px">Add</span></div>
+  <p style="font-size:12px;color:var(--t3);margin:14px 0 0">Try: "pay school fees every quarter on the 10th" · "call Ma Sunday 7pm"</p>
+</div>
+</div></div>
+
+<div><p class="lab">3 · Inbox: only what the Brain couldn't decide, one tap each</p>
+<div class="ph"><div class="sb"><span>9:44</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>Inbox</h1><p class="sub">3 to decide · 18 filed on their own today</p>
+  <div class="q"><div class="w">Who needs to act? · from Sanjib Das's email</div><div class="t">Asks Tania to confirm the 250 SKU laminates reached Ahmedabad</div>
+    <div class="opts"><span class="opt">Me</span><span class="opt">Them</span><span class="opt sg">No one<small>suggested</small></span></div></div>
+  <div class="q"><div class="w">Who needs to act? · from Dipak Agarwal</div><div class="t">Clapgrow quotation for IRDA compliance</div>
+    <div class="opts"><span class="opt">Me</span><span class="opt sg">Them<small>suggested</small></span><span class="opt">No one</span></div></div>
+  <div class="q"><div class="w">New person? · from accounts@depenning.com</div><div class="t">Save "Accounts Team (Depenning)" to People?</div>
+    <div class="opts"><span class="opt">Save</span><span class="opt">Not a person</span></div></div>
+  <div class="sec"><span>Filed on their own</span><span style="color:var(--ac);font-weight:400">See all 18</span></div>
+  <div class="r"><div class="t">Irrigation report from Sandeep Tyagi<div class="m">Tea &amp; Coffee · Undo</div></div></div>
+  <div class="r"><div class="t">HDFC: e-banking maker-checker form<div class="m">for you · Money · Undo</div></div></div>
+</div>
+<div class="tab"><div><span class="i">☀</span>Today</div><div class="on"><span class="i">⇣</span>Inbox<span class="badge">3</span></div><div class="plus">+</div><div><span class="i">◎</span>People</div><div><span class="i">✦</span>Chat</div></div>
+</div></div>
+
+<div><p class="lab">4 · A task: tick, when, where, who's waiting; the rest in ⋯</p>
+<div class="ph"><div class="sb"><span>9:45</span><span>●●● ▮</span></div>
+<div class="scr">
+  <div class="hd"><span>‹ Today</span><span>✦ &nbsp; ☆ &nbsp; ⋯</span></div>
+  <div class="tt"><span class="tick" style="margin-top:4px"></span><h2>Send the purchase order for sharpening the Ghillidary segment</h2></div>
+  <p class="sl">To do · due today · for Kunal Minotra, 2 days</p>
+  <div class="kv"><span>Due</span><span>Today</span></div>
+  <div class="kv"><span>Remind me</span><span>17:00</span></div>
+  <div class="kv"><span>Repeat</span><span style="color:var(--t3)">Never</span></div>
+  <div class="kv"><span>Filed under</span><span>Tea &amp; Coffee</span></div>
+  <div class="wait"><div style="font-size:13px;color:var(--t2);margin-bottom:4px">Kunal Minotra asked on 27 Nov</div><span class="btn">Reply to Kunal</span> <span class="btn g">Hand off…</span></div>
+  <div class="sec"><span>From</span></div>
+  <div class="r"><div class="t" style="color:var(--ac)">Kunal Minotra's email, 29 Nov<div class="m">in the Rungamattee digest</div></div></div>
+  <div class="sec"><span>Notes</span></div>
+  <div class="r"><div class="t" style="color:var(--t3)">Add a note…</div></div>
+</div>
+<div class="tab"><div class="on"><span class="i">☀</span>Today</div><div><span class="i">⇣</span>Inbox<span class="badge">3</span></div><div class="plus">+</div><div><span class="i">◎</span>People</div><div><span class="i">✦</span>Chat</div></div>
+</div></div>
+
+<div><p class="lab">5 · People: who's waiting on me, and who I'm waiting on</p>
+<div class="ph"><div class="sb"><span>9:46</span><span>●●● ▮</span></div>
+<div class="scr">
+  <h1>People</h1><p class="sub">Search people and companies</p>
+  <div class="seg"><span class="on">Waiting on me · 3</span><span>I'm waiting on · 2</span><span>Everyone</span></div>
+  <div class="r"><span class="av">SR</span><div class="t">Sarwan Rao<div class="m">Solar repair estimate · 6 days</div></div><span class="btn">Reply</span></div>
+  <div class="r"><span class="av">KM</span><div class="t">Kunal Minotra<div class="m">Purchase order for sharpening · 2 days</div></div><span class="btn">Reply</span></div>
+  <div class="r"><span class="av">RK</span><div class="t">Ritika Kumar · Clean Cert<div class="m">Two final invoices · 1 day</div></div><span class="btn">Reply</span></div>
+  <div class="sec" style="margin-top:22px"><span>I'm waiting on</span></div>
+  <div class="r"><span class="av">PA</span><div class="t">Prerna and Anindita<div class="m">Stock ageing review · check today</div></div><span class="star">★</span></div>
+  <div class="r"><span class="av">AB</span><div class="t">Abdur<div class="m">IRDA quotation · check 2 Dec</div></div></div>
+</div>
+<div class="tab"><div><span class="i">☀</span>Today</div><div><span class="i">⇣</span>Inbox<span class="badge">3</span></div><div class="plus">+</div><div class="on"><span class="i">◎</span>People</div><div><span class="i">✦</span>Chat</div></div>
+</div></div>
+
+</div>
+</body></html>
