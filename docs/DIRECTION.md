@@ -39,6 +39,8 @@ Brain → Needs you replaces the Inbox. Housekeeping pages (Archive, Outbox, Gra
 
 Phone: a bottom bar with Today, Brain, Goals and Library, and a capture button.
 
+**Clicking a thing opens that thing (owner, 30 November 2026).** A row, chip or link opens the details of the item it names in the drawer, never the container it came from. A line from an email digest opens that email (sender, date, text, attachments) and what the row asks about it; the digest is one link away ("from the email digest of 27 Nov"), not the first thing shown. The same holds for a task's source, a meeting's notes, a search result and a Related row: land on the item, then offer the way up.
+
 ## Areas of life
 
 - Seven areas: **Career, Health, Relationships, Money, Emotions, Mind, Environment.** Each can be switched on or off in Settings → Areas. Career and Health are on by default.
