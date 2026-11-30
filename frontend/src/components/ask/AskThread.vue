@@ -26,9 +26,9 @@
             <div v-if="d.channel === 'email'" class="text-base font-medium text-ink-gray-9" data-ask-draft-subject>{{ d.subject }}</div>
             <FormControl v-if="edits[d.name] !== undefined" v-model="edits[d.name]" type="textarea" :rows="6" data-ask-draft-text />
             <div v-else class="whitespace-pre-wrap break-words text-base text-ink-gray-9" data-ask-draft-body>{{ d.body }}</div>
-            <div v-if="d.needs_address && d.status === 'Draft'" class="flex flex-wrap items-center gap-2" data-ask-draft-address>
-              <TextInput v-model="addresses[d.name]" class="min-w-0 flex-[1_1_200px]" placeholder="Their email address" />
-              <Button size="sm" variant="subtle" label="Save address" :disabled="!addresses[d.name]" @click="draftAddress(d, addresses[d.name])" />
+            <div v-if="d.needs_address && d.status === 'Draft'" class="flex flex-col gap-2" data-ask-draft-address>
+              <AddressField v-model="addresses[d.name]" :person="d.person" channel="email" />
+              <div><Button size="sm" variant="subtle" label="Save address" :disabled="!addressValid('email', addresses[d.name])" data-ask-draft-address-save @click="draftAddress(d, addresses[d.name])" /></div>
             </div>
             <div v-if="d.status === 'Sent'" class="text-sm text-ink-gray-6" data-ask-draft-sent>Sent. A sent email cannot be taken back.</div>
             <div v-else-if="canWrite()" class="flex flex-wrap items-center gap-2">
@@ -70,11 +70,13 @@
 // One Chat thread: messages on the right, answers with numbered citations, what Chat did (each line with Change) and the sources.
 // Clicking a citation opens the record in the pane.
 import { computed, reactive } from 'vue'
-import { Alert, Badge, Button, FormControl, LoadingIndicator, TextInput } from 'frappe-ui'
+import { Alert, Badge, Button, FormControl, LoadingIndicator } from 'frappe-ui'
 import Md from '../Md.vue'
 import { manySpaces } from '@/lib/lens'
 import { canWrite, store } from '@/lib/store'
 import AskSearchHits from './AskSearchHits.vue'
+import AddressField from '@/components/item/AddressField.vue'
+import { addressValid } from '@/lib/address'
 import { answerCard, ask, draftAddress, draftDrop, draftEdit, draftSend, openCite, openPane, undoDone } from '@/lib/ask'
 const edits = reactive({})
 const addresses = reactive({})

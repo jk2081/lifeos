@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, getdate, today
 
 from lifeos import permissions
-from lifeos.tasks import datewords, stars
+from lifeos.tasks import addresses, datewords, stars
 
 HOWS = ("track", "draft", "send")
 CHANNELS = ("email", "whatsapp")
@@ -99,11 +99,12 @@ def whatsapp_link(phone: str | None, text: str) -> str | None:
 	return f"https://wa.me/{digits}?text={quote(text or '', safe='')}" if digits else None
 
 
-def set_phone(person: str, phone: str) -> dict:
-	doc = permissions.get_doc_checked("Life Person", person, "write")
-	doc.phone = (phone or "").strip() or None
-	doc.save()
-	return {"person": doc.name, "phone": doc.phone}
+def set_address(person: str, channel: str, value: str) -> dict:
+	"""Give a person the email (or, for WhatsApp, the phone) they lack, as a logged change with Undo; one they have is kept (issue 178)."""
+	who = permissions.get_doc_checked("Life Person", person, "write")
+	channel = channel if channel in CHANNELS else "email"
+	added = addresses.save(who.space, who, channel, value, "owner", _("Address for {0}").format(who.full_name))
+	return {"person": who.name, "added": bool(added and added.get("added")), "line": added["done"] if added and added.get("added") else None, "undo": added["undo"] if added else None}
 
 
 # ---------------------------------------------------------------- the message
@@ -155,12 +156,15 @@ def _assign(task, person):
 
 
 def hand_off_task(space: str, person: str, what: str, check_by=None, how: str = "track", channel: str = "email", task: str | None = None,
-		asked_by: str = "owner", owner_message: str | None = None, ask_words: str | None = None) -> dict:
+		asked_by: str = "owner", owner_message: str | None = None, ask_words: str | None = None, address: str | None = None) -> dict:
 	"""Hand `what` to `person`: a Waiting task with the check date, and (by `how`) a draft or the sent message. `task` hands off a task that exists.
+	`address` is the email (or, by WhatsApp, the phone) the person lacks: checked first and saved to them, never over one they have (issue 178).
 	Returns {task, person, how, channel, message, whatsapp, needs_phone, undo}."""
 	how = how if how in HOWS else "track"
 	channel = channel if channel in CHANNELS else "email"
 	what = " ".join((what or "").split())
+	if (address or "").strip():
+		addresses.clean(channel, address)  # a bad address refuses before anything is made
 	who = person_of(space, person)
 	if task:
 		doc = permissions.get_doc_checked("Life Task", task, "write")
@@ -170,6 +174,9 @@ def hand_off_task(space: str, person: str, what: str, check_by=None, how: str = 
 	if not what:
 		frappe.throw(_("Say what is handed off."), title=_("Nothing to hand off"))
 	check = when_of(check_by) or getdate(default_check_by(space, who.name))
+	added = addresses.save(space, who, channel, address, asked_by, owner_message) if (address or "").strip() else None
+	if added:
+		who.reload()
 	made = None
 	if task:
 		doc.update({"status": "Waiting", "waiting_on": who.full_name, "waiting_on_person": who.name, "check_by": check,
@@ -187,6 +194,7 @@ def hand_off_task(space: str, person: str, what: str, check_by=None, how: str = 
 	doc.reload()
 	out["how"] = doc.handed_off_how
 	out["undo"] = {"delete": [["Life Task", made]]} if made else None
+	out["address_added"] = {"line": added["done"], "undo": added["undo"]} if added and added.get("added") else None
 	return out
 
 
@@ -281,7 +289,7 @@ def discard_draft(task: str) -> dict:
 
 # ---------------------------------------------------------------- nudging
 
-def nudge(task: str, channel: str | None = None) -> dict:
+def nudge(task: str, channel: str | None = None, address: str | None = None) -> dict:
 	"""A two-line follow-up, opened the way the hand-off went: an email draft (Send it from the task) or the WhatsApp link. The check date moves 3 days on."""
 	doc, who = _task(task)
 	if doc.status != "Waiting":
@@ -291,6 +299,9 @@ def nudge(task: str, channel: str | None = None) -> dict:
 	if not who:
 		frappe.throw(_("Say who it waits on first."), title=_("Nobody to nudge"))
 	channel = channel or doc.handed_off_channel or ("email" if who.email else "whatsapp")
+	added = addresses.save(doc.space, who, channel, address, "owner", _("Nudge {0}").format(who.full_name)) if (address or "").strip() else None
+	if added:
+		who.reload()
 	msg = compose(doc.space, "nudge", who, doc.title, doc.check_by, channel, doc)
 	out = {"task": doc.name, "channel": channel, "whatsapp": None, "needs_phone": False, "how": "draft"}
 	values = {"nudge_count": cint(doc.nudge_count) + 1, "check_by": add_days(getdate(today()), NUDGE_DAYS), "handed_off_channel": channel,
@@ -304,7 +315,8 @@ def nudge(task: str, channel: str | None = None) -> dict:
 		values.update(handed_off_action=got.get("action"), handed_off_thread=(got.get("result") or {}).get("thread_id") or doc.handed_off_thread)
 	frappe.db.set_value("Life Task", doc.name, values)
 	doc.add_comment("Info", _("Nudged {0} ({1}). Look again on {2}.").format(who.full_name, values["nudge_count"], values["check_by"]))
-	out.update(message=values["handed_off_message"], check_by=str(values["check_by"]), nudges=values["nudge_count"])
+	out.update(message=values["handed_off_message"], check_by=str(values["check_by"]), nudges=values["nudge_count"],
+		address_added={"line": added["done"], "undo": added["undo"]} if added and added.get("added") else None)
 	return out
 
 

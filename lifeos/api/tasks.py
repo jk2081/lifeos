@@ -547,14 +547,15 @@ def _writable(space: str | None) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def hand_off(person: str, what: str | None = None, check_by: str | None = None, how: str = "track", channel: str = "email", task: str | None = None,
-		space: str | None = None):
+		space: str | None = None, address: str | None = None):
 	"""Hand something off to a person: a Waiting task with the check date. `how` is track (nothing sent, the default), draft (a message written for you to
-	send, edit or drop) or send (an email goes at once). `task` hands off a task that exists. Life OS never sends WhatsApp: that is a link."""
+	send, edit or drop) or send (an email goes at once). `task` hands off a task that exists. Life OS never sends WhatsApp: that is a link.
+	`address` is the email (WhatsApp: the phone) the person lacks; it is saved to them first, and never over one they have."""
 	from lifeos.tasks import handoff
 
 	space = frappe.db.get_value("Life Task", task, "space") if task else _writable(space)
 	permissions.require_space(space, write=True)
-	out = handoff.hand_off_task(space, person, what or "", check_by, how, channel, task, "owner", _("Hand off by button"), what)
+	out = handoff.hand_off_task(space, person, what or "", check_by, how, channel, task, "owner", _("Hand off by button"), what, address)
 	return {**out, "task_row": get(out["task"])}
 
 
@@ -591,19 +592,36 @@ def handoff_discard(task: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def person_phone(person: str, phone: str):
-	"""Save a person's phone, asked for once when a WhatsApp link needs it."""
+def person_address(person: str, channel: str, value: str):
+	"""Save the email (channel email) or phone (channel whatsapp) a person lacks. One they have is kept."""
 	from lifeos.tasks import handoff
 
-	return handoff.set_phone(person, phone)
+	return handoff.set_address(person, channel, value)
 
 
 @frappe.whitelist(methods=["POST"])
-def nudge(task: str, channel: str | None = None):
-	"""A two-line follow-up in the owner's voice, opened the way the hand-off went (an email draft, or the WhatsApp link). The check date moves 3 days on."""
+def nudge(task: str, channel: str | None = None, address: str | None = None):
+	"""A two-line follow-up in the owner's voice, opened the way the hand-off went (an email draft, or the WhatsApp link). The check date moves 3 days on.
+	`address` is the email (WhatsApp: the phone) the person lacks."""
 	from lifeos.tasks import handoff
 
-	return handoff.nudge(task, channel)
+	return handoff.nudge(task, channel, address)
+
+
+@frappe.whitelist(methods=["GET"])
+def address_need(person: str, channel: str = "email", space: str | None = None):
+	"""Whether a person lacks the email (or, for WhatsApp, the phone) a hand-off needs: {person, who, kind, field, missing}."""
+	from lifeos.tasks import addresses
+
+	return addresses.need(permissions.resolve_space(space), person, channel)
+
+
+@frappe.whitelist(methods=["GET"])
+def address_suggest(person: str, channel: str = "email", space: str | None = None, live: int = 0):
+	"""Up to three likely addresses from the owner's mail, best first: [{value, count, last, where}]. `live` also looks, read only, in the connected inboxes."""
+	from lifeos.tasks import addresses
+
+	return {"rows": addresses.suggest(permissions.resolve_space(space), person, channel, bool(int(live or 0)))}
 
 
 @frappe.whitelist(methods=["POST"])

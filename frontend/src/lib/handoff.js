@@ -18,10 +18,11 @@ export async function notYet(task) {
 }
 
 // Nudge: a two-line follow-up the way the hand-off went. WhatsApp opens its link (the phone comes from the person's page); an email is a draft on the task, with Send.
-export async function nudge(task, channel) {
-  const out = await tryCall(() => itemData.tasks.nudge({ task, channel }))
+export async function nudge(task, channel, address) {
+  const out = await tryCall(() => itemData.tasks.nudge({ task, channel, address }))
   if (!out) return null
   recordChanged()
+  if (out.address_added) toast.info(out.address_added.line)
   if (out.channel === 'whatsapp' && out.whatsapp) window.open(out.whatsapp, '_blank', 'noopener,noreferrer')
   else if (out.channel === 'whatsapp') toast.info('Add their phone number on the task to open WhatsApp.')
   openRef('task:' + task, { push: true })  // on top of the list it was made from, with Back

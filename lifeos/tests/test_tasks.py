@@ -1294,6 +1294,31 @@ class TestHandOff(LifeTestCase):
 		nophone = work.hand_off("Nobody I130", "I130 No phone", None, "draft", "whatsapp", PRIVATE)
 		self.assertEqual((nophone["needs_phone"], nophone["whatsapp"]), (1, ""))
 
+	def test_a_missing_email_given_in_the_hand_off_is_saved_to_the_person_and_sent_once_a_bad_one_saves_nothing_and_an_existing_one_is_kept(self):
+		kunal = frappe.get_doc({"doctype": "Life Person", "space": PRIVATE, "full_name": "Kunal I178", "kind": "Person"}).insert()
+		self.model()
+		with self.assertRaises(frappe.ValidationError):  # an address that is not one: nothing is made, nothing saved
+			tasks.hand_off("Kunal I178", "I178 Bad", None, "send", "email", None, PRIVATE, "not-an-email")
+		self.assertFalse(frappe.db.get_value("Life Person", kunal.name, "email"))
+		self.assertFalse(frappe.db.exists("Life Task", {"title": "I178 Bad"}))
+		with self.assertRaises(frappe.ValidationError):  # no address at all still stops, as before
+			tasks.hand_off("Kunal I178", "I178 None", None, "send", "email", None, PRIVATE)
+		out = tasks.hand_off("Kunal I178", "I178 Good", None, "send", "email", None, PRIVATE, "Kunal.I178@Rungamattee.com")
+		self.assertEqual(frappe.db.get_value("Life Person", kunal.name, "email"), "kunal.i178@rungamattee.com")
+		self.assertEqual([c[0] for c in self.google.calls], ["send"])  # sent once, to the new address
+		self.assertEqual(self.google.calls[0][1]["to"], "kunal.i178@rungamattee.com")
+		self.assertEqual((out["task_row"]["status"], out["address_added"]["line"]), ("Waiting", "Added Kunal I178's email"))
+		from lifeos.tools import actions
+
+		actions.undo(out["address_added"]["undo"])  # the Done line's Undo takes the email off the person again
+		self.assertFalse(frappe.db.get_value("Life Person", kunal.name, "email"))
+		tasks.hand_off("Vivek I130", "I178 Keep", None, "send", "email", None, PRIVATE, "someone.else@example.com")
+		self.assertEqual(frappe.db.get_value("Life Person", self.vivek.name, "email"), "vivek130@example.com")  # never overwritten
+		with self.assertRaises(frappe.ValidationError):  # a phone must look like one
+			tasks.hand_off("Kunal I178", "I178 Phone", None, "draft", "whatsapp", None, PRIVATE, "12")
+		ok = tasks.hand_off("Kunal I178", "I178 Phone", None, "draft", "whatsapp", None, PRIVATE, "+91 98765-00000")
+		self.assertEqual((frappe.db.get_value("Life Person", kunal.name, "phone"), ok["needs_phone"]), ("+919876500000", False))
+
 	def test_a_new_name_is_added_as_a_person_and_a_missing_email_is_asked_for(self):
 		out = work.hand_off("Newcomer I130", "I130 New", None, "track", "email", PRIVATE)
 		self.assertTrue(frappe.db.exists("Life Person", {"space": PRIVATE, "full_name": "Newcomer I130"}))

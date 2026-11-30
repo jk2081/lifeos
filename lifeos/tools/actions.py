@@ -33,14 +33,16 @@ ABILITY = {
 	"tasks.add": ("add_planning", "Add a task"),
 	"events.add": ("add_planning", "Add an event"),
 	"tasks.hand_off": ("add_planning", "Hand off a task"),
+	"people.add_address": ("write_pages", "Add an email or phone"),
 }
 
 
 def run_for(tool: str):
 	"""The `_do` of a tool by name (for an approved request)."""
+	from lifeos.tasks import addresses
 	from lifeos.tools import mail, notes, pages, people, rules, work
 
-	return {"mail.save_attachment": mail._save_attachment, "pages.create": pages._create, "pages.update": pages._update, "people.add": people._add,
+	return {"mail.save_attachment": mail._save_attachment, "pages.create": pages._create, "pages.update": pages._update, "people.add": people._add, "people.add_address": addresses._add_address,
 		"notes.save": notes._save, "tasks.add": work._add_task, "events.add": work._add_event, "tasks.hand_off": work._hand_off, "tasks.finish": work._finish_task, "tasks.reopen": work._reopen_task, "tasks.merge": work._merge_tasks, "rules.add": rules._add_rule}[tool]
 
 

@@ -12,7 +12,7 @@ export const itemData = {
   files: group('files', ['get']),
   library: group('library', ['get', 'pages_of', 'save', 'set_sensitive', 'set_visibility', 'share_options']),
   wiki: group('wiki', ['changes', 'move']),
-  tasks: group('tasks', ['carry_forward', 'get', 'hand_off', 'handoff_discard', 'handoff_edit', 'handoff_get', 'handoff_send', 'looks_done_confirm', 'looks_done_not_yet', 'nudge', 'nudge_decide', 'person_owed', 'person_phone', 'quick_add', 'set_status', 'star', 'take_back', 'update']),
+  tasks: group('tasks', ['address_need', 'address_suggest', 'carry_forward', 'get', 'hand_off', 'handoff_discard', 'handoff_edit', 'handoff_get', 'handoff_send', 'looks_done_confirm', 'looks_done_not_yet', 'nudge', 'nudge_decide', 'person_address', 'person_owed', 'quick_add', 'set_status', 'star', 'take_back', 'update']),
   goals: group('goals', ['add_to_cycle', 'close', 'detail', 'get', 'people', 'pin_person', 'set_status', 'toggle_habit', 'unpin_person', 'update']),
   chats: group('chats', ['close_item', 'get', 'make_task']),
   someday: group('someday', ['create']),

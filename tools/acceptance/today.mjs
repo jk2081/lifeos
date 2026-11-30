@@ -2544,3 +2544,139 @@ print(json.dumps({"goal": goal, "part": part.area_name}))`).split('\n').pop())
     bench(`frappe.delete_doc("Life Goal", "${made.goal}", force=1, ignore_permissions=True)`)
   }
 }
+
+{
+  // A missing email or phone is asked for in the hand-off dialog, with likely addresses from the owner's mail (issue 178)
+  const made = { people: [], tasks: [], sightings: [] }
+  const sessions = {}
+  const mailbox = bench(`if not frappe.db.exists("Life Mail Account", {"space": "${SPACE}", "user": "owner@lifeos.test"}):
+    frappe.get_doc({"doctype": "Life Mail Account", "space": "${SPACE}", "user": "owner@lifeos.test", "provider": "gmail", "address": "owner@example.com", "label": "Personal", "is_default": 1}).insert(ignore_permissions=True)
+    print("made")`).split('\n').pop() === 'made' // a send needs an inbox; the site's fake Gmail answers
+  const person = (name, extra = '') => {
+    const id = bench(`p = frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${name}", "kind": "Person"${extra}}).insert(ignore_permissions=True)
+print(p.name)`).split('\n').pop()
+    made.people.push(id)
+    return id
+  }
+  const task = (title) => {
+    const id = bench(`t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${title}", "status": "Open"}).insert(ignore_permissions=True)
+print(t.name)`).split('\n').pop()
+    made.tasks.push(id)
+    return id
+  }
+  try {
+    for (const width of WIDTHS) {
+      sessions[width] = await session('owner@lifeos.test', width)
+      const s = sessions[width]
+      const pg = s.page
+      const phone = width < 800
+      const openDialog = async (t, name) => {
+        await s.open(`/life/today?open=task:${t}`)
+        await pg.locator('[data-pane-more]').waitFor({ timeout: 15000 })
+        await pg.locator('[data-pane-more]').click()
+        await pg.getByRole('menuitem', { name: /Hand off/ }).click()
+        const who = pg.locator('[data-handoff-person]')
+        await who.waitFor({ timeout: 10000 })
+        await who.locator(phone ? '[data-person-open]' : 'button').first().click()
+        const search = phone ? pg.locator('[data-person-search] input, input[data-person-search]').first() : pg.locator('[data-slot="content"] input[data-slot="input"]').last()
+        await search.fill(name)
+        await pg.waitForTimeout(800)
+        await (phone ? pg.locator('[data-person-option]') : pg.locator('[data-slot="item"]')).filter({ hasText: name }).first().click()
+      }
+      const choose = async (label) => {
+        await pg.locator('[data-handoff-how]').getByText(label, { exact: true }).click()
+      }
+      const dialogButton = (label) => pg.getByRole('dialog').getByRole('button', { name: label })
+      const noSideways = async () => must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+
+      await check('TODAY.109', `${width} px: handing off by Send to a person with no email asks for it in the dialog; Send and wait waits for a valid address; the email is saved to the person and the task is Waiting`, async () => {
+        const name = `Kunal I178 ${stamp} ${width}`
+        const id = person(name)
+        const t = task(`I178 send ${stamp} ${width}`)
+        await openDialog(t, name)
+        must(await pg.locator('[data-address-field]').count() === 0, 'the field shows before a message is chosen')
+        await choose('Send')
+        await pg.locator('[data-address-need]').waitFor({ timeout: 10000 })
+        must((await pg.locator('[data-address-need]').innerText()) === `${name} has no email yet`, 'the line is: ' + await pg.locator('[data-address-need]').innerText())
+        must((await pg.locator('[data-address-saved]').innerText()).includes('Saved to'), 'the field does not say where it is saved')
+        must(await dialogButton('Send and wait').isDisabled(), 'Send and wait is enabled without an address')
+        await pg.locator('[data-address-input] input, input[data-address-input]').first().fill('not an address')
+        must(await dialogButton('Send and wait').isDisabled(), 'Send and wait is enabled for an invalid address')
+        const typed = `kunal.${stamp}.${width}@rungamattee.example`
+        await pg.locator('[data-address-input] input, input[data-address-input]').first().fill(typed)
+        must(!(await dialogButton('Send and wait').isDisabled()), 'Send and wait stays disabled for a valid address')
+        await noSideways()
+        await dialogButton('Send and wait').click()
+        await pg.locator('[data-handoff-row]').waitFor({ timeout: 15000 })
+        const saved = bench(`print(frappe.db.get_value("Life Person", "${id}", "email"))`).split('\n').pop()
+        must(saved === typed, 'the person has ' + saved)
+        const status = (await owner.api('tasks.get', { task: t })).status
+        must(status === 'Waiting', 'the task is ' + status)
+        must((await pg.locator('[data-handoff-row]').innerText()).includes(`Waiting on ${name}`), 'the card does not say who has it')
+      })
+
+      await check('TODAY.110', `${width} px: the same by WhatsApp asks for the phone, and a person who has one is not asked`, async () => {
+        const name = `Meera I178 ${stamp} ${width}`
+        const id = person(name)
+        const known = `Ravi I178 ${stamp} ${width}`
+        person(known, ', "phone": "+919800000001", "email": "ravi@example.com"')
+        const t = task(`I178 whatsapp ${stamp} ${width}`)
+        await openDialog(t, name)
+        await choose('Draft a message')
+        await pg.locator('[data-handoff-channel]').first().click()
+        await pg.getByRole('option', { name: 'WhatsApp' }).click()
+        await pg.locator('[data-address-need]').waitFor({ timeout: 10000 })
+        must((await pg.locator('[data-address-need]').innerText()) === `${name} has no phone yet`, 'the line is: ' + await pg.locator('[data-address-need]').innerText())
+        must(await dialogButton('Draft and wait').isDisabled(), 'Draft and wait is enabled without a phone')
+        await pg.locator('[data-address-input] input, input[data-address-input]').first().fill('12')
+        must(await dialogButton('Draft and wait').isDisabled(), 'Draft and wait is enabled for a short phone')
+        await pg.locator('[data-address-input] input, input[data-address-input]').first().fill('+91 98765 43210')
+        await noSideways()
+        await dialogButton('Draft and wait').click()
+        await pg.locator('[data-handoff-row]').waitFor({ timeout: 15000 })
+        const saved = bench(`print(frappe.db.get_value("Life Person", "${id}", "phone"))`).split('\n').pop()
+        must(saved === '+919876543210', 'the person has ' + saved)
+        must((await owner.api('tasks.get', { task: t })).status === 'Waiting', 'the task is not Waiting')
+        const other = task(`I178 known ${stamp} ${width}`)
+        await openDialog(other, known)
+        await choose('Draft a message')
+        await pg.waitForTimeout(1200)
+        must(await pg.locator('[data-address-field]').count() === 0, 'a person with an email and a phone is asked for one')
+      })
+
+      await check('TODAY.111', `${width} px: a sighting of the person's address is offered as a choice; picking it fills the field and enables Send and wait`, async () => {
+        const name = `Sunil I178 ${stamp} ${width}`
+        const id = person(name)
+        const seen = `sunil.${stamp}.${width}@company.example`
+        const sighting = bench(`s = frappe.get_doc({"doctype": "Life Sender Sighting", "space": "${SPACE}", "address": "${seen}", "sender_name": "${name}", "thread_id": "i178-${stamp}-${width}", "subject": "Hello", "seen_on": frappe.utils.nowdate()}).insert(ignore_permissions=True)
+frappe.get_doc({"doctype": "Life Link", "space": "${SPACE}", "from_doctype": "Life Sender Sighting", "from_name": s.name, "to_doctype": "Life Person", "to_name": "${id}", "origin": "Brain"}).insert(ignore_permissions=True)
+print(s.name)`).split('\n').pop()
+        made.sightings.push(sighting)
+        const t = task(`I178 suggest ${stamp} ${width}`)
+        await openDialog(t, name)
+        await choose('Send')
+        const choice = pg.locator(`[data-address-suggestion][data-address="${seen}"]`)
+        await choice.waitFor({ timeout: 15000 })
+        must((await choice.innerText()).includes('seen in 1 email'), 'the choice says: ' + await choice.innerText())
+        must(await dialogButton('Send and wait').isDisabled(), 'Send and wait is enabled before a choice')
+        await choice.click()
+        must((await pg.locator('[data-address-input] input, input[data-address-input]').first().inputValue()) === seen, 'the field is not filled')
+        must(!(await dialogButton('Send and wait').isDisabled()), 'Send and wait stays disabled after the choice')
+        must(!bench(`print(frappe.db.get_value("Life Person", "${id}", "email") or "")`).split('\n').pop(), 'a choice was saved before the hand-off')
+        await noSideways()
+      })
+    }
+  } finally {
+    for (const s of Object.values(sessions)) await s.ctx.close()
+    bench(`frappe.set_user("Administrator")
+for n in ${JSON.stringify(made.sightings)}:
+    frappe.db.delete("Life Link", {"from_name": n})
+    frappe.delete_doc("Life Sender Sighting", n, force=1, ignore_permissions=True)
+for n in ${JSON.stringify(made.tasks)}:
+    frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)
+for n in ${JSON.stringify(made.people)}:
+    frappe.db.delete("Life Agent Action", {"space": "${SPACE}", "title": ("like", "Added %'s email")})
+    frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)
+${mailbox ? `frappe.db.delete("Life Mail Account", {"space": "${SPACE}", "user": "owner@lifeos.test", "address": "owner@example.com"})` : ''}`)
+  }
+}

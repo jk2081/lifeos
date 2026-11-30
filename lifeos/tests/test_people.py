@@ -3,7 +3,7 @@ import frappe
 
 from lifeos.library import people, subjects
 from lifeos.api import people as people_api, tasks, tools as tools_api, vault, wiki
-from lifeos.tests.base import AGENT, FAMILY, LifeTestCase, PRIVATE
+from lifeos.tests.base import AGENT, FAMILY, LifeTestCase, OWNER, PRIVATE
 from lifeos.tests.helpers import task
 
 
@@ -180,3 +180,94 @@ class TestPeople(LifeTestCase):
 		company = people_api.get(org)
 		self.assertEqual({p["name"] for p in company["related"]}, {asha, frappe.db.get_value("Life Person", {"full_name": "i142 Ravi"})})
 		self.assertEqual([p["name"] for p in company["people"]], [p["name"] for p in company["related"]])
+
+
+class TestAddressSuggestions(LifeTestCase):
+	"""Issue 178: likely addresses for a person with none, from the owner's mail."""
+
+	def setUp(self):
+		super().setUp()
+		for dt in ("Life Sender Sighting", "Life Person", "Life Link"):
+			frappe.db.delete(dt, {"space": PRIVATE} if dt != "Life Link" else {"to_doctype": "Life Person", "from_doctype": "Life Sender Sighting"})
+		self.n = 0
+
+	def sight(self, address, name="", link=None):
+		self.n += 1
+		row = self.make("Life Sender Sighting", address=address, sender_name=name, thread_id=f"i178-{self.n}", seen_on=frappe.utils.add_days(frappe.utils.nowdate(), -self.n))
+		if link:
+			subjects.link(PRIVATE, "Life Sender Sighting", row.name, "Life Person", link)
+		return row
+
+	def suggest(self, person, channel="email"):
+		return [r["value"] for r in tasks.address_suggest(person, channel, PRIVATE)["rows"]]
+
+	def test_the_more_frequent_address_comes_first_and_no_reply_addresses_never_show(self):
+		kunal = self.make("Life Person", full_name="i178 Kunal Minotra").name
+		for _i in range(2):
+			self.sight("kunal@one.example", link=kunal)
+		self.sight("kunal.m@two.example", link=kunal)
+		self.sight("noreply@one.example", "i178 Kunal Minotra", link=kunal)
+		self.sight("notifications@x.example", "i178 Kunal Minotra")
+		self.assertEqual(self.suggest(kunal), ["kunal@one.example", "kunal.m@two.example"])
+		row = tasks.address_suggest(kunal, "email", PRIVATE)["rows"][0]
+		self.assertEqual((row["count"], row["where"]), (2, ["From"]))
+
+	def test_sightings_under_the_name_or_an_alias_count_without_a_link_and_the_owners_own_address_never_shows(self):
+		frappe.db.delete("Life Mail Account", {"space": PRIVATE})
+		ravi = self.make("Life Person", full_name="i178 Ravi Shah", aliases="i178 Ravi S").name
+		self.sight("ravi@shah.example", "i178 ravi shah")
+		self.sight("rs@alias.example", "i178 Ravi S")
+		self.sight("someone@else.example", "i178 Someone Else")
+		self.make("Life Mail Account", user=OWNER, provider="gmail", address="owner178@example.com", label="x", is_default=1)
+		self.sight("owner178@example.com", "i178 Ravi Shah")
+		self.assertEqual(sorted(self.suggest(ravi)), ["ravi@shah.example", "rs@alias.example"])
+		frappe.db.delete("Life Mail Account", {"space": PRIVATE})
+
+	def test_an_address_at_the_organisations_domain_ranks_above_a_gmail_one_seen_as_often(self):
+		org = self.make("Life Person", full_name="i178 Rawjute", kind="Organisation").name
+		self.make("Life Person", full_name="i178 Colleague", organisation=org, email="c@rawjute.example")
+		meena = self.make("Life Person", full_name="i178 Meena Rao", organisation=org).name
+		self.sight("meena.rao@gmail.com", link=meena)
+		self.sight("meena@rawjute.example", link=meena)
+		self.assertEqual(self.suggest(meena), ["meena@rawjute.example", "meena.rao@gmail.com"])
+		self.assertTrue(tasks.address_suggest(meena, "email", PRIVATE)["rows"][0]["organisation"])
+
+	def test_a_phone_in_a_signature_is_suggested_only_from_mail_of_that_person_and_need_says_who_lacks_what(self):
+		asha = self.make("Life Person", full_name="i178 Asha Iyer", email="asha@x.example").name
+		row = self.sight("asha@x.example", "i178 Asha Iyer")
+		frappe.db.set_value("Life Sender Sighting", row.name, "snippet", "Thanks, Asha\nMobile +91 98765 43210")
+		other = self.sight("zed@x.example", "i178 Zed")
+		frappe.db.set_value("Life Sender Sighting", other.name, "snippet", "Call +91 90000 11111")
+		self.assertEqual(self.suggest(asha, "whatsapp"), ["+919876543210"])
+		self.assertEqual(tasks.address_need(asha, "email", PRIVATE)["missing"], False)
+		need = tasks.address_need(asha, "whatsapp", PRIVATE)
+		self.assertEqual((need["missing"], need["field"], need["who"]), (True, "phone", "i178 Asha Iyer"))
+
+	def test_a_live_look_in_the_inbox_reads_headers_only_and_notes_where_the_address_was_seen(self):
+		from unittest import mock
+
+		frappe.db.delete("Life Mail Account", {"space": PRIVATE})
+		self.make("Life Mail Account", user=OWNER, provider="gmail", address="owner178b@example.com", label="x", is_default=1)
+		person = self.make("Life Person", full_name="i178 Dev Kapoor").name
+		self.as_user(OWNER)
+
+		def message(**heads):
+			return {"id": "m1", "internalDate": "1793491200000", "payload": {"headers": [{"name": k.title(), "value": v} for k, v in heads.items()]}}
+
+		class Client:
+			asked = []
+
+			def list_threads(self, query, page_token=None, max_results=100):
+				self.asked.append(query)
+				return {"threads": [{"id": "t1"}]}
+
+			def get_thread(self, thread_id, fmt="full"):
+				self.asked.append(fmt)
+				return {"id": thread_id, "messages": [message(**{"from": "Jai <owner178b@example.com>", "to": "i178 Dev Kapoor <dev@kapoor.example>", "cc": "Other <o@x.example>"})]}
+
+		client = Client()
+		with mock.patch("lifeos.mail.adapter", return_value=mock.Mock(client=client)):
+			rows = tasks.address_suggest(person, "email", PRIVATE, 1)["rows"]
+		self.assertEqual([(r["value"], r["where"]) for r in rows], [("dev@kapoor.example", ["To"])])
+		self.assertIn("metadata", client.asked)  # headers only
+		frappe.db.delete("Life Mail Account", {"space": PRIVATE})

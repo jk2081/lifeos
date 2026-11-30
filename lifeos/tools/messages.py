@@ -104,8 +104,10 @@ def edit(name: str, text: str | None = None, address: str | None = None) -> dict
 	if address:
 		address = frappe.utils.validate_email_address(address, throw=True)
 		comm.recipients = address
-		if not who.email:
-			frappe.db.set_value("Life Person", who.name, "email", address)
+		if not who.email:  # saved to the person, logged in Done with Undo (issue 178); one they have is kept
+			from lifeos.tasks import addresses
+
+			addresses.save(who.space, who, "email", address, "owner", _("Address for the message to {0}").format(who.full_name))
 	comm.save(ignore_permissions=True)  # system: the owner's own draft; the person's write check is above
 	return card(comm.name)
 

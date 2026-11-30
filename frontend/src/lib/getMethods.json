@@ -119,6 +119,8 @@
  "lifeos.api.tasks.no_goal",
  "lifeos.api.tasks.get",
  "lifeos.api.tasks.handoff_get",
+ "lifeos.api.tasks.address_need",
+ "lifeos.api.tasks.address_suggest",
  "lifeos.api.tasks.person_owed",
  "lifeos.api.timeline.get",
  "lifeos.api.today.get",
