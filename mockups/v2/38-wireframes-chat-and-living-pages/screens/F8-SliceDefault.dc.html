@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS wireframe: Every page has the same four slices</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/bfdcad374d92c162671f214b1e84ba51">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2B2B2B}a:hover{color:#000}
+.slice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1.5px solid #CFCFCB;border-radius:10px;padding:8px 10px;background:#FFF}
+.pill{border:1.5px solid #9A9A95;border-radius:999px;padding:3px 12px;font-size:13px;background:#FFF;white-space:nowrap}
+.pill b{font-weight:600}
+.pill.on{border-color:#5B7FB8;background:#EEF3FB}
+.dd{border:1.5px solid #9A9A95;border-radius:10px;background:#FFF;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:13px;box-shadow:none}
+.dd .it{display:flex;justify-content:space-between;gap:8px;padding:3px 4px;border-radius:5px}
+.dd .it.on{background:#EEF3FB}
+.bars{display:flex;align-items:flex-end;gap:10px;height:90px;padding-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#7A7A75}
+.bars i{display:block;width:100%;background:#CFCFCB;border-radius:3px 3px 0 0}
+.bars i.p{background:#E9E9E5;border:1.5px dashed #AFAFAA}
+</style>
+</helmet>
+<div class="wf" style="width:1440px;height:900px">
+<nav class="sb" aria-label="Main"><div class="lg">Life OS</div><a href="F1-Today.dc.html"><span>Chat</span><span></span></a><a href="F1-Today.dc.html"><span>Your day</span><span></span></a><div class="sh">PAGES</div><a href="F2-Life.dc.html" class="on"><span>Life</span><span></span></a><a href="F4-Week.dc.html"><span>This week</span><span></span></a><a href="F5-Stuck.dc.html"><span>Stuck</span><span>4</span></a><a href="F7-NewPage.dc.html"><span>Ghillidary</span><span></span></a><a href="F2-Life.dc.html"><span>BTW pipeline</span><span></span></a><a class="add" href="F7-NewPage.dc.html"><span>+ Ask for a page</span><span></span></a><div class="sh">KEPT</div><a href="F2-Life.dc.html"><span>Library</span><span></span></a><a href="F2-Life.dc.html"><span>Settings</span><span></span></a></nav><main class="mn">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h1 class="ttl">Life</h1><span class="meta">kept by the Brain · 3 changes since yesterday</span></div>
+<div class="slice"><span class="pill">Time · <b>This week</b> ▾</span><span class="pill">Area · <b>All areas</b> ▾</span><span class="pill">Sources · <b>All sources</b> ▾</span><span class="pill">Goal · <b>Any goal</b> ▾</span>
+<span style="flex:1"></span><a class="b" href="F10-SliceMenus.dc.html">Change slice</a><span class="b">Save as page</span></div>
+<div class="read">A heavy BTW week with the SAP B1 demo today. Tea &amp; Coffee has <span class="chg">two decisions waiting on you</span>; everything else is moving.</div>
+<div class="sec">CAREER</div>
+<div class="bx">
+<div class="row"><span><b style="font-weight:600">BTW</b> · SAP B1 demo 4 pm; Reshma's credit policy 8 days late</span><span class="tag w">1 stuck</span></div>
+<div class="row"><span><b style="font-weight:600">Tea &amp; Coffee</b> · two decisions waiting on you; Ghillidary 3 of 5 steps</span><span class="tag w">2 stuck</span></div>
+</div>
+<div class="sec">MONEY · MIND · RELATIONSHIPS</div>
+<div class="bx"><div class="row"><span>Quiet this week</span><span class="tag">quiet</span></div></div>
+<span class="anno">"This week" is just Life with Time set to This week. Stuck is Life with Show set to Stuck. A saved page is a saved slice.</span>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

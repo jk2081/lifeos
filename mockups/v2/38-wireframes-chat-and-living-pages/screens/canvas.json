@@ -180,6 +180,42 @@
    "title": "Phone: the Life page",
    "is_interactive": true,
    "page": "wire"
+  },
+  "F8-SliceDefault.dc.html": {
+   "x": 0,
+   "y": 4400,
+   "w": 1440,
+   "h": 900,
+   "title": "Every page has the same four slices",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F9-SliceTea.dc.html": {
+   "x": 1520,
+   "y": 4400,
+   "w": 1440,
+   "h": 900,
+   "title": "Sliced: Tea & Coffee, this quarter, ERP and email",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F10-SliceMenus.dc.html": {
+   "x": 3040,
+   "y": 4400,
+   "w": 1440,
+   "h": 900,
+   "title": "The four slice menus",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "P3-PhoneSlice.dc.html": {
+   "x": 4560,
+   "y": 4400,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: the slices as a row of chips",
+   "is_interactive": true,
+   "page": "wire"
   }
  },
  "order": [
@@ -200,7 +236,11 @@
   "F6-Versions.dc.html",
   "F7-NewPage.dc.html",
   "P1-PhoneChat.dc.html",
-  "P2-PhoneLife.dc.html"
+  "P2-PhoneLife.dc.html",
+  "F8-SliceDefault.dc.html",
+  "F9-SliceTea.dc.html",
+  "F10-SliceMenus.dc.html",
+  "P3-PhoneSlice.dc.html"
  ],
  "notes": {
   "row1": {
@@ -260,12 +300,20 @@
    "page": "wire"
   },
   "wabout": {
-   "x": 0,
-   "y": 3704,
+   "x": 1000,
+   "y": 2640,
    "w": 640,
    "fill": "orange",
    "page": "wire",
    "text": "Wireframes: grey boxes, real words. Chat and Your day are where you act; Life, This week, Stuck and pages you ask for are living pages the Brain keeps. Press Play on the first screen."
+  },
+  "wrow4": {
+   "x": 0,
+   "y": 4100,
+   "text": "4 \u00b7 Slices: time, area, sources and goal, on every page",
+   "kind": "title1",
+   "maxW": 4950,
+   "page": "wire"
   }
  },
  "designSystems": []
