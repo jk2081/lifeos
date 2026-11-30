@@ -2,6 +2,10 @@
 
 This file is the target design from 20 November 2026 onwards. Where it differs from `docs/history/SPEC.md` or the "target design" paragraph in `docs/history/ROADMAP.md`, this file wins. Where a GitHub issue differs from this file, the issue wins. Mockups for it are in `mockups/v2/` (PNG plus the HTML each was rendered from in `mockups/v2/source/`).
 
+## lifeos-v2 (owner, 30 November 2026)
+
+Life OS is an AI-first life harness: connected to email, calendar, other sources, people and goals, where the AI queries, builds pages and does the work, and the owner steers and approves. It is rebuilt in place as one core harness plus apps (Tasks, Goals & Reviews) that plug into it, with a Linear-inspired look. The structure is in `docs/ARCHITECTURE.md`; the look is the lifeos-v2 design system (https://claude.ai/artifact/LME7r9iUzkcL7CLpYMSUbo).
+
 ## Who it is for
 
 Life OS should work for someone who has never used an AI agent. Until now it was built for one owner who knows the system. From now on, every screen should make sense to a new user on day one, and grow with them.

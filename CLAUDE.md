@@ -5,6 +5,7 @@
 ## Where things are
 
 - **What to build:** GitHub issues in `jk2081/lifeos`, built one at a time by `scripts/run-issues.sh`. How the build works: `docs/BUILDING.md`. The rules for every issue: `docs/ISSUE_RULES.md`.
+- **The target architecture (lifeos-v2):** `docs/ARCHITECTURE.md`: layers, the core and its apps, folders, rules, the design layer, build order. Check every issue against it.
 - **The target design:** `docs/DIRECTION.md`. Where it differs from older documents, it wins; where an issue differs from it, the issue wins.
 - **Mockups:** `mockups/v2/` (PNG, and the HTML each was rendered from in `mockups/v2/source/`, for exact colours, sizes and spacing; reference only, do not copy its structure). Older mockups in `mockups/` show earlier designs.
 - **What exists and why:** `STATUS.md` (what works) and `DECISIONS.md` (every deviation, with the reason).
