@@ -216,6 +216,42 @@
    "title": "Phone: the slices as a row of chips",
    "is_interactive": true,
    "page": "wire"
+  },
+  "F11-CalWeek.dc.html": {
+   "x": 0,
+   "y": 5720,
+   "w": 1440,
+   "h": 900,
+   "title": "Working calendar: the week",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F12-CalEvent.dc.html": {
+   "x": 1520,
+   "y": 5720,
+   "w": 1440,
+   "h": 900,
+   "title": "Click an event: that meeting opens",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F13-CalMonth.dc.html": {
+   "x": 3040,
+   "y": 5720,
+   "w": 1440,
+   "h": 900,
+   "title": "Working calendar: the month",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "P4-PhoneDay.dc.html": {
+   "x": 4560,
+   "y": 5720,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: the day, with the week strip",
+   "is_interactive": true,
+   "page": "wire"
   }
  },
  "order": [
@@ -240,7 +276,11 @@
   "F8-SliceDefault.dc.html",
   "F9-SliceTea.dc.html",
   "F10-SliceMenus.dc.html",
-  "P3-PhoneSlice.dc.html"
+  "P3-PhoneSlice.dc.html",
+  "F11-CalWeek.dc.html",
+  "F12-CalEvent.dc.html",
+  "F13-CalMonth.dc.html",
+  "P4-PhoneDay.dc.html"
  ],
  "notes": {
   "row1": {
@@ -311,6 +351,14 @@
    "x": 0,
    "y": 4100,
    "text": "4 \u00b7 Slices: time, area, sources and goal, on every page",
+   "kind": "title1",
+   "maxW": 4950,
+   "page": "wire"
+  },
+  "wrow5": {
+   "x": 0,
+   "y": 5420,
+   "text": "5 \u00b7 A working calendar: week, a meeting, month, phone",
    "kind": "title1",
    "maxW": 4950,
    "page": "wire"

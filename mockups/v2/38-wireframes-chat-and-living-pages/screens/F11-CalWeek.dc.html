@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS wireframe: Working calendar: the week</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/bfdcad374d92c162671f214b1e84ba51">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2B2B2B}a:hover{color:#000}
+.slice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1.5px solid #CFCFCB;border-radius:10px;padding:8px 10px;background:#FFF}
+.pill{border:1.5px solid #9A9A95;border-radius:999px;padding:3px 12px;font-size:13px;background:#FFF;white-space:nowrap}
+.pill b{font-weight:600}
+.pill.on{border-color:#5B7FB8;background:#EEF3FB}
+.dd{border:1.5px solid #9A9A95;border-radius:10px;background:#FFF;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:13px;box-shadow:none}
+.dd .it{display:flex;justify-content:space-between;gap:8px;padding:3px 4px;border-radius:5px}
+.dd .it.on{background:#EEF3FB}
+.bars{display:flex;align-items:flex-end;gap:10px;height:90px;padding-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#7A7A75}
+.bars i{display:block;width:100%;background:#CFCFCB;border-radius:3px 3px 0 0}
+.bars i.p{background:#E9E9E5;border:1.5px dashed #AFAFAA}
+.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1.5px solid #CFCFCB;border-radius:10px;background:#FFF;overflow:hidden}
+.cal .hd{font-size:12px;color:#6E6E69;padding:6px 6px;border-left:1px solid #E6E6E2;border-bottom:1.5px solid #CFCFCB}
+.cal .hd b{font-size:15px;color:#2B2B2B;font-weight:600;margin-left:4px}
+.cal .hd.today{background:#EEF3FB}
+.cal .ad{border-left:1px solid #E6E6E2;border-bottom:1px solid #E6E6E2;padding:3px;min-height:26px}
+.cal .hrs{display:flex;flex-direction:column}
+.cal .hrs span{height:44px;font-size:11px;color:#8A8A85;text-align:right;padding-right:6px}
+.cal .col{position:relative;border-left:1px solid #E6E6E2;height:528px;background:repeating-linear-gradient(#FFF 0 43px,#EFEFEC 43px 44px)}
+.ev{position:absolute;left:3px;right:3px;border-radius:6px;padding:3px 6px;font-size:12px;line-height:1.3;overflow:hidden;border:1.5px solid #8A8A85;background:#F2F2EF}
+.ev .tm{color:#6E6E69;font-size:11px;display:block}
+.a-btw{background:#E3EBF7;border-color:#8FA9D3}
+.a-tea{background:#E5F2E7;border-color:#8DBB95}
+.a-cis{background:#F0E8F5;border-color:#B89CC9}
+.ev.task{background:#FFF;border-style:solid;border-color:#9A9A95}
+.ev.inv{background:#FFF;border-style:dashed;border-color:#5B7FB8}
+.ev.drop{background:#FFFBEA;border:2px dashed #D9B65C}
+.ev.sel{outline:2.5px solid #2B2B2B;outline-offset:1px}
+.allday{font-size:11px;border-radius:4px;padding:1px 6px;border:1.5px solid #8FA9D3;background:#E3EBF7}
+.leg{display:flex;gap:12px;font-size:12px;color:#6E6E69;align-items:center;flex-wrap:wrap}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.5px solid #8A8A85}
+.seg2{display:inline-flex;border:1.5px solid #9A9A95;border-radius:8px;overflow:hidden;font-size:13px}
+.seg2 span{padding:3px 12px}
+.seg2 span.on{background:#2B2B2B;color:#FFF}
+.mo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1.5px solid #CFCFCB;border-radius:10px;background:#FFF;overflow:hidden}
+.mo div{border-left:1px solid #E6E6E2;border-top:1px solid #E6E6E2;min-height:104px;padding:4px 6px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.mo div.h{min-height:0;border-top:0;color:#6E6E69;font-weight:600}
+.mo .n{font-weight:600;font-size:13px}
+.mo .e{border-radius:4px;padding:0 4px;white-space:nowrap;overflow:hidden}
+.mo .dim{color:#B5B5B0}
+</style>
+</helmet>
+<div class="wf" style="width:1440px;height:900px">
+<nav class="sb" aria-label="Main"><div class="lg">Life OS</div><a href="F1-Today.dc.html"><span>Chat</span><span></span></a><a href="F1-Today.dc.html"><span>Your day</span><span></span></a><div class="sh">PAGES</div><a href="F2-Life.dc.html"><span>Life</span><span></span></a><a href="F4-Week.dc.html" class="on"><span>This week</span><span></span></a><a href="F5-Stuck.dc.html"><span>Stuck</span><span>4</span></a><a href="F7-NewPage.dc.html"><span>Ghillidary</span><span></span></a><a href="F2-Life.dc.html"><span>BTW pipeline</span><span></span></a><a class="add" href="F7-NewPage.dc.html"><span>+ Ask for a page</span><span></span></a><div class="sh">KEPT</div><a href="F2-Life.dc.html"><span>Library</span><span></span></a><a href="F2-Life.dc.html"><span>Settings</span><span></span></a></nav><main class="mn" style="gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="ttl">This week · 30 Nov – 6 Dec</h1>
+<span style="display:flex;gap:10px;align-items:center"><span class="seg2"><span>List</span><span class="on">Calendar</span></span>
+<span class="b">‹</span><span class="b">Today</span><span class="b">›</span><span class="b p">+ Event</span></span></div>
+<div class="slice"><span class="pill">Time · <b>This week</b> ▾</span><span class="pill">Area · <b>All areas</b> ▾</span><span class="pill">Sources · <b>All calendars</b> ▾</span><span class="pill">Goal · <b>Any goal</b> ▾</span>
+<span style="flex:1"></span><a class="b" href="F10-SliceMenus.dc.html">Change slice</a><span class="b">Save as page</span></div>
+<div class="cal"><div class="hd" style="border-left:0"></div><div class="hd today">Mon<b>30</b></div><div class="hd">Tue<b>1</b> · full</div><div class="hd">Wed<b>2</b></div><div class="hd">Thu<b>3</b></div><div class="hd">Fri<b>4</b></div><div class="hd">Sat<b>5</b></div><div class="hd">Sun<b>6</b></div><div class="ad" style="border-left:0;font-size:11px;color:#8A8A85">all day</div><div class="ad"></div><div class="ad"></div><div class="ad"></div><div class="ad"></div><div class="ad"><span class="allday">Foxin go-live</span></div><div class="ad"></div><div class="ad"></div><div class="hrs"><span>08:00</span><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span>17:00</span><span>18:00</span><span>19:00</span></div><div class="col"><a class="ev a-btw" href="F12-CalEvent.dc.html" style="top:132px;height:31.0px"><span class="tm">11:00–11:45</span>BTW weekly</a><a class="ev a-btw" href="F12-CalEvent.dc.html" style="top:352px;height:42px"><span class="tm">16:00–17:00</span>SAP B1 proof of concept demo</a><a class="ev a-cis" href="F12-CalEvent.dc.html" style="top:462.0px;height:42.0px"><span class="tm">18:30–19:30</span>CIS finance committee</a></div><div class="col"><a class="ev a-btw" href="F12-CalEvent.dc.html" style="top:66.0px;height:42.0px"><span class="tm">09:30–10:30</span>Salasar review</a><a class="ev a-btw" href="F12-CalEvent.dc.html" style="top:132px;height:42px"><span class="tm">11:00–12:00</span>Foxin cut-over</a><a class="ev a-tea" href="F12-CalEvent.dc.html" style="top:220px;height:42px"><span class="tm">13:00–14:00</span>Kunal: leaf rates</a><a class="ev a-btw" href="F12-CalEvent.dc.html" style="top:308px;height:42px"><span class="tm">15:00–16:00</span>Clapgrow call</a><a class="ev a-tea" href="F12-CalEvent.dc.html" style="top:396px;height:42px"><span class="tm">17:00–18:00</span>Parcon: Sale 51</a></div><div class="col"><a class="ev drop" href="F12-CalEvent.dc.html" style="top:88px;height:42px"><span class="tm">10:00–11:00</span>Drainage review<span class="tm">drop to block · goal step</span></a><a class="ev inv" href="F12-CalEvent.dc.html" style="top:264px;height:42px"><span class="tm">14:00–15:00</span>Foxin go-live review<span class="tm">Invitation · Accept · Maybe · Decline</span></a></div><div class="col"><a class="ev task" href="F12-CalEvent.dc.html" style="top:88px;height:42px"><span class="tm">10:00–11:00</span>☐ Saffron Cup report</a><a class="ev a-tea" href="F12-CalEvent.dc.html" style="top:308px;height:42px"><span class="tm">15:00–16:00</span>Ghillidary weekly</a></div><div class="col"><a class="ev task" href="F12-CalEvent.dc.html" style="top:396px;height:31.0px"><span class="tm">17:00–17:45</span>☐ Call Kunal</a></div><div class="col"></div><div class="col"><a class="ev task" href="F12-CalEvent.dc.html" style="top:440px;height:31.0px"><span class="tm">18:00–18:45</span>Sunday plan</a></div></div>
+<div class="leg"><span><i class="a-btw"></i>BTW</span><span><i class="a-tea"></i>Tea &amp; Coffee</span><span><i class="a-cis"></i>CIS</span>
+<span><i style="background:#FFF"></i>your task, blocked</span><span><i style="background:#FFF;border-style:dashed;border-color:#5B7FB8"></i>invitation</span>
+<span style="margin-left:auto">Drag empty time to add · drag an event to move or resize · all of it goes to Google, with Undo</span></div>
+</main><aside class="rp" aria-label="To place">
+<b style="font-weight:600">Not on the calendar yet</b><span class="meta">Drag onto the week to block time. Nothing is blocked for you.</span>
+<div class="bx" style="border-color:#D9B65C;background:#FFFBEA;padding:8px 10px"><span>☐ Drainage review · goal step</span><span class="meta">dragging → Wed 10:00–11:00</span></div>
+<div class="ck"><i></i><span>Answer Amit on the proposal date</span></div>
+<div class="ck"><i></i><span>Review Foxin cut-over plan · before Tue 11:00</span></div>
+<div class="ck"><i></i><span>Read: land ceiling amendment note</span></div>
+<div class="ai" style="background:#EEF3FB;border-radius:8px;padding:8px 10px;font-size:13px">The Brain: Wednesday 10–11 is your only free morning slot this week. <span class="b" style="margin-top:4px">Put the review there</span></div>
+<div class="sec">CALENDARS · FROM SOURCES</div>
+<div class="ck"><i class="d"></i><span>Personal · Google</span></div>
+<div class="ck"><i class="d"></i><span>Rungamattee · Google</span></div>
+<div class="ck"><i></i><span>Microsoft · not built</span></div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

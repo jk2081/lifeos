@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Life OS wireframe: Phone: the day, with the week strip</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/bfdcad374d92c162671f214b1e84ba51">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2B2B2B}a:hover{color:#000}
+.slice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1.5px solid #CFCFCB;border-radius:10px;padding:8px 10px;background:#FFF}
+.pill{border:1.5px solid #9A9A95;border-radius:999px;padding:3px 12px;font-size:13px;background:#FFF;white-space:nowrap}
+.pill b{font-weight:600}
+.pill.on{border-color:#5B7FB8;background:#EEF3FB}
+.dd{border:1.5px solid #9A9A95;border-radius:10px;background:#FFF;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:13px;box-shadow:none}
+.dd .it{display:flex;justify-content:space-between;gap:8px;padding:3px 4px;border-radius:5px}
+.dd .it.on{background:#EEF3FB}
+.bars{display:flex;align-items:flex-end;gap:10px;height:90px;padding-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#7A7A75}
+.bars i{display:block;width:100%;background:#CFCFCB;border-radius:3px 3px 0 0}
+.bars i.p{background:#E9E9E5;border:1.5px dashed #AFAFAA}
+.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1.5px solid #CFCFCB;border-radius:10px;background:#FFF;overflow:hidden}
+.cal .hd{font-size:12px;color:#6E6E69;padding:6px 6px;border-left:1px solid #E6E6E2;border-bottom:1.5px solid #CFCFCB}
+.cal .hd b{font-size:15px;color:#2B2B2B;font-weight:600;margin-left:4px}
+.cal .hd.today{background:#EEF3FB}
+.cal .ad{border-left:1px solid #E6E6E2;border-bottom:1px solid #E6E6E2;padding:3px;min-height:26px}
+.cal .hrs{display:flex;flex-direction:column}
+.cal .hrs span{height:44px;font-size:11px;color:#8A8A85;text-align:right;padding-right:6px}
+.cal .col{position:relative;border-left:1px solid #E6E6E2;height:528px;background:repeating-linear-gradient(#FFF 0 43px,#EFEFEC 43px 44px)}
+.ev{position:absolute;left:3px;right:3px;border-radius:6px;padding:3px 6px;font-size:12px;line-height:1.3;overflow:hidden;border:1.5px solid #8A8A85;background:#F2F2EF}
+.ev .tm{color:#6E6E69;font-size:11px;display:block}
+.a-btw{background:#E3EBF7;border-color:#8FA9D3}
+.a-tea{background:#E5F2E7;border-color:#8DBB95}
+.a-cis{background:#F0E8F5;border-color:#B89CC9}
+.ev.task{background:#FFF;border-style:solid;border-color:#9A9A95}
+.ev.inv{background:#FFF;border-style:dashed;border-color:#5B7FB8}
+.ev.drop{background:#FFFBEA;border:2px dashed #D9B65C}
+.ev.sel{outline:2.5px solid #2B2B2B;outline-offset:1px}
+.allday{font-size:11px;border-radius:4px;padding:1px 6px;border:1.5px solid #8FA9D3;background:#E3EBF7}
+.leg{display:flex;gap:12px;font-size:12px;color:#6E6E69;align-items:center;flex-wrap:wrap}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.5px solid #8A8A85}
+.seg2{display:inline-flex;border:1.5px solid #9A9A95;border-radius:8px;overflow:hidden;font-size:13px}
+.seg2 span{padding:3px 12px}
+.seg2 span.on{background:#2B2B2B;color:#FFF}
+.mo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1.5px solid #CFCFCB;border-radius:10px;background:#FFF;overflow:hidden}
+.mo div{border-left:1px solid #E6E6E2;border-top:1px solid #E6E6E2;min-height:104px;padding:4px 6px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.mo div.h{min-height:0;border-top:0;color:#6E6E69;font-weight:600}
+.mo .n{font-weight:600;font-size:13px}
+.mo .e{border-radius:4px;padding:0 4px;white-space:nowrap;overflow:hidden}
+.mo .dim{color:#B5B5B0}
+</style>
+</helmet>
+<div class="wf" style="width:390px;height:844px">
+<main class="mn" style="padding:18px 16px;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="ttl" style="font-size:20px">Mon 30 Nov</h1><span class="seg2"><span>List</span><span class="on">Calendar</span></span></div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:12px;color:#6E6E69;gap:4px">
+<span style="background:#2B2B2B;color:#FFF;border-radius:8px;padding:4px 0">M<br><b>30</b></span><span>T<br><b>1</b></span><span>W<br><b>2</b></span><span>T<br><b>3</b></span><span>F<br><b>4</b></span><span>S<br><b>5</b></span><span>S<br><b>6</b></span></div>
+<div class="bx" style="gap:0;padding:6px 10px">
+<div class="row"><span class="meta" style="width:44px">09:00</span><span style="flex:1" class="meta">free</span></div>
+<div class="row"><span class="meta" style="width:44px">11:00</span><span style="flex:1;border-radius:6px;padding:4px 8px" class="a-btw">BTW weekly · 45 min</span></div>
+<div class="row"><span class="meta" style="width:44px">13:00</span><span style="flex:1;border-radius:6px;padding:4px 8px;border:1.5px solid #9A9A95">☐ Review the demo deck</span></div>
+<div class="row"><span class="meta" style="width:44px">16:00</span><span style="flex:1;border-radius:6px;padding:4px 8px" class="a-btw">SAP B1 demo · Meet</span></div>
+<div class="row"><span class="meta" style="width:44px">18:30</span><span style="flex:1;border-radius:6px;padding:4px 8px" class="a-cis">CIS finance committee</span></div>
+</div>
+<div class="bx dash"><span class="meta">Long-press an event to move it; tap empty time to add one. Swipe the strip for next week.</span></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
