@@ -75,6 +75,8 @@ def query_conditions(user=None, doctype=None):
 				" where sn.name = `tabLife Wiki Change`.`note` and sn.is_sensitive = 1))")
 	if is_agent(user) and (doctype == "Life Area" or doctype in limits.AREA_DOCTYPES):  # an area the owner switched off for the agent (issue 85)
 		cond += limits.area_condition(doctype, limits.blocked(user=user))
+	if doctype in ("Life Note", "Life Index") and not is_agent(user):  # an agent works for the owner, so it reads their pages (the Vault's rules still apply)
+		cond += page_condition(doctype, user)
 	if doctype in ("Life Index", *SENSITIVE_DOCTYPES) and is_agent(user):
 		closed = [s for s in spaces if s not in vault_open_spaces()]
 		if closed and doctype == "Life Index":
@@ -86,6 +88,35 @@ def query_conditions(user=None, doctype=None):
 				sensitive = f"({sensitive} or ifnull(`tabLife Inbox Item`.`vault_document`, '') != '')"
 			cond += f" and not ({sensitive} and `tab{doctype}`.`space` in ({_in_list(closed)}))"
 	return cond
+
+
+def hidden_pages(user: str) -> list[str]:
+	"""The pages (not the wiki's) that are Private or Shared and that this user neither owns nor was shared with: usually none, and always few."""
+	rows = frappe.get_all("Life Note", filters={"collection": ("!=", "Wiki"), "visibility": ("in", ("Private", "Shared")), "owner": ("!=", user)}, pluck="name", limit=0)  # system: the permission layer itself
+	if not rows:
+		return []
+	mine = set(frappe.get_all("DocShare", filters={"share_doctype": "Life Note", "user": user, "read": 1}, pluck="share_name", limit=0))  # system: the permission layer itself
+	return [n for n in rows if n not in mine]
+
+
+def page_condition(doctype: str, user: str) -> str:
+	"""Your pages are Private unless shared (issue 173): a page someone else owns is hidden unless it is for Everyone, or Shared with this user by Frappe's own
+	sharing. The Brain's wiki pages are the space's. Ends in the SQL to add to a list's conditions: the few hidden names are left out, so a list of thousands
+	of captures carries no per-row subquery."""
+	hidden = hidden_pages(user)
+	if not hidden:
+		return ""
+	names = _in_list(hidden)
+	if doctype == "Life Index":
+		return f" and not (`tabLife Index`.`ref_doctype` = 'Life Note' and `tabLife Index`.`ref_name` in ({names}))"
+	return f" and `tabLife Note`.`name` not in ({names})"
+
+
+def page_visible(doc, user: str) -> bool:
+	"""The same rule for one page: its owner, anyone when it is for Everyone, and the people it is Shared with."""
+	if doc.get("collection") == "Wiki" or (doc.get("visibility") or "Everyone") == "Everyone" or doc.owner == user or doc.is_new() or is_agent(user):
+		return True
+	return doc.visibility == "Shared" and bool(frappe.db.exists("DocShare", {"share_doctype": "Life Note", "share_name": doc.name, "user": user, "read": 1}))
 
 
 def file_has_permission(doc, ptype=None, user=None, debug=False):
@@ -175,6 +206,11 @@ def has_permission(doc, ptype=None, user=None, debug=False):
 		return False
 	if doc.doctype == "Life Review" and doc.get("user") and doc.user != user:
 		return False  # a review is its reviewer's own (set 8)
+	if doc.doctype == "Life Note" and not page_visible(doc, user):
+		return False
+	if doc.doctype == "Life Note" and ptype in ("write", "delete") and doc.get("collection") != "Wiki" and (doc.get("visibility") or "Everyone") != "Everyone" \
+			and doc.owner != user and not doc.is_new():
+		return False  # a page shared with you is yours to read, not to change
 	if doc.doctype == "Life Wiki Change" and doc.get("note") and vault_hidden(doc.get("space"), user) \
 			and frappe.db.get_value("Life Note", doc.note, "is_sensitive"):
 		return False

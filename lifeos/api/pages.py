@@ -12,7 +12,7 @@ from lifeos.api.utils import page as clamp
 from lifeos.library import briefs, pins, subjects
 
 STATUSES = ("Prospect", "Client", "Partner", "Past")
-KINDS = {"company": "Companies", "person": "People", "part": "Parts and projects", "note": "Notes"}
+KINDS = {"company": "Companies", "person": "People", "part": "Parts and projects", "note": "Pages"}
 OPEN_TASKS = ("Open", "Doing", "Waiting")
 NOTE_CAP = 100
 
@@ -187,9 +187,12 @@ def index(space: str | None = None, kind: str | None = None, status: str | None 
 	for a in frappe.get_list("Life Area", filters={"space": space, "is_archived": 0, "is_focus": 0, "is_life_area": 0, "parent_area": ("is", "set")}, fields=["name", "area_name", "parent_area", "modified"], limit=2000):
 		rows.append({"doctype": "Life Area", "name": a.name, "title": a.area_name, "kind": "part", "status": None, "path": area_path(a.parent_area), "updated": str(a.modified)})
 	linked_notes = set(frappe.get_all("Life Person", filters={"space": space, "wiki_page": ("is", "set")}, pluck="wiki_page", limit=5000))  # system: the space's linked wiki pages, only to leave them out of the list; the list itself is read with permissions
-	for n in frappe.get_list("Life Note", filters={"space": space, "is_archived": 0, "collection": "Wiki", "person": ("is", "not set")}, fields=["name", "title", "area", "modified"], limit=2000):
-		if n.name not in linked_notes:
-			rows.append({"doctype": "Life Note", "name": n.name, "title": n.title, "kind": "note", "status": None, "path": area_path(n.area), "updated": str(n.modified)})
+	# every page you write is one kind (issue 173), with who sees it; the wiki's free-standing pages are listed with them
+	for n in frappe.get_list("Life Note", filters={"space": space, "is_archived": 0, "is_rules": 0}, fields=["name", "title", "area", "modified", "collection", "person", "visibility"], limit=2000):
+		if n.name in linked_notes or (n.collection == "Wiki" and n.person):
+			continue
+		rows.append({"doctype": "Life Note", "name": n.name, "title": n.title, "kind": "note", "status": None, "path": area_path(n.area), "updated": str(n.modified),
+			"visibility": n.visibility or "Everyone" if n.collection != "Wiki" else None})
 	counts = {k: sum(1 for r in rows if r["kind"] == k) for k in KINDS}
 	if kind in KINDS:
 		rows = [r for r in rows if r["kind"] == kind]
@@ -261,6 +264,34 @@ def rewrite(doctype: str, name: str):
 	_check(doctype, name, "write")
 	res = briefs.rewrite(doctype, name, force=True)
 	return {**res, "brief": briefs.read(doctype, name)}
+
+
+@frappe.whitelist(methods=["GET"])
+def brain(doctype: str, name: str):
+	"""The Brain's page on a person, organisation, area or goal (issue 172): {md, sources, on, stale, note_count} or null. Read-only: nothing edits it."""
+	from lifeos.library import subject_pages
+
+	if doctype not in subject_pages.TYPES:
+		frappe.throw(_("{0} has no Brain page.").format(doctype), title=_("No page here"))
+	permissions.get_doc_checked(doctype, name, "read")
+	page = briefs.read(doctype, name)
+	return {**page, "n_sources": len(page["sources"]), "corrections": len(_notes(doctype, name))} if page else None
+
+
+@frappe.whitelist(methods=["POST"])
+def correct(doctype: str, name: str, text: str):
+	"""Correct this: add a note to the page; the Brain writes the page again on its next pass. (Fixing the record underneath is done on the record.)"""
+	from lifeos.library import subject_pages
+
+	_people_only()
+	if doctype not in subject_pages.TYPES:
+		frappe.throw(_("{0} has no Brain page.").format(doctype), title=_("No page here"))
+	permissions.get_doc_checked(doctype, name, "write")
+	text = strip_html_tags(text or "").strip()
+	if not text:
+		frappe.throw(_("Write what is wrong first."), title=_("Nothing to save"))
+	briefs.correct(doctype, name, text)
+	return {"notes": _notes(doctype, name)}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -131,6 +131,7 @@ flow_tools = [
 	"lifeos.ai.flow.update_page",
 	"lifeos.ai.flow.add_person",
 	"lifeos.ai.flow.save_note",
+	"lifeos.ai.flow.save_page",
 	"lifeos.ai.flow.make_task",
 	"lifeos.ai.flow.finish_task",
 	"lifeos.ai.flow.reopen_task",

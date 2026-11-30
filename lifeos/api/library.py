@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.query_builder import Order
 
-from lifeos.library import links
+from lifeos.library import chat_source, links
 from lifeos import permissions
 from lifeos.api.timeline import index_where
 from lifeos.api.utils import area_criterion, count_where, filter_criteria, flag, group_summary, in_area, lens_area, list_query, names_map, order_terms, page, parse, sort_terms
@@ -77,6 +77,26 @@ def list(space: str | None = None, area: str | None = None, goal: str | None = N
 	return {"space": space, "notes": rows, "total": total}
 
 
+SUBJECT_FIELD = {"Life Goal": "goal", "Life Person": "person", "Life Area": "area"}
+
+
+@frappe.whitelist(methods=["GET"])
+def pages_of(doctype: str, name: str, limit: int | None = 50):
+	"""Your pages filed under a goal, an area or a person (issue 173): [{name, title, visibility, modified, from_chat}], newest first. A page Private to someone
+	else is not listed (the list is read with the user's own permissions)."""
+	field = SUBJECT_FIELD.get(doctype)
+	if not field:
+		frappe.throw(_("{0} has no pages of yours.").format(doctype), title=_("No pages here"))
+	subject = permissions.get_doc_checked(doctype, name)
+	filters = {"space": subject.space, field: name, "is_archived": 0, "collection": "My notes"}
+	if permissions.vault_hidden(subject.space):
+		filters["is_sensitive"] = 0
+	rows = frappe.get_list("Life Note", filters=filters, fields=["name", "title", "visibility", "modified", "owner"], order_by="modified desc", limit=min(int(limit or 50), 200))
+	made = chat_source.of_records("Life Note", [r.name for r in rows])
+	sourced = set(frappe.get_all("Life Note Source", filters={"parent": ("in", [r.name for r in rows] or [""]), "parenttype": "Life Note", "source_doctype": chat_source.THREAD}, pluck="parent", limit=0))  # system: the pages were read above
+	return [{"name": r.name, "title": r.title, "visibility": r.visibility or "Everyone", "modified": str(r.modified)[:19], "owner": r.owner, "from_chat": r.name in made or r.name in sourced} for r in rows]
+
+
 def mark_opened(doc):
 	"""Record that a person opened a note: on the note and its index row, without touching `modified`."""
 	if permissions.is_agent():
@@ -110,6 +130,7 @@ def get(note: str):
 		"also_in": [r.area for r in doc.also_in], "is_archived": doc.is_archived,
 		"inbox_item": doc.inbox_item, "modified": str(doc.modified)[:19], "owner": doc.owner, "version": version_of(doc),
 		"collection": doc.collection or "My notes", "summary": doc.summary, "is_rules": doc.is_rules,
+		"visibility": doc.visibility or "Everyone", "is_owner": doc.owner == frappe.session.user, "shared_with": shared_with(doc), "from_chat": bool(chat_source.of_records("Life Note", [doc.name])) or any(r.source_doctype == chat_source.THREAD for r in doc.sources),
 		"sources": [{"doctype": r.source_doctype, "name": r.source_name, "title": links.title_of(r.source_doctype, r.source_name),
 			"added_on": str(r.added_on) if r.get("added_on") else None} for r in doc.sources],
 		"links": links.outgoing(doc),
@@ -119,6 +140,59 @@ def get(note: str):
 	}
 
 
+def shared_with(doc) -> builtins.list:
+	"""The people a page is Shared with: [{user, name}], from Frappe's own sharing."""
+	if doc.get("visibility") != "Shared":
+		return []
+	users = frappe.get_all("DocShare", filters={"share_doctype": "Life Note", "share_name": doc.name, "read": 1}, pluck="user", limit=100)  # system: the page's permission was checked by the caller
+	return [{"user": u, "name": frappe.db.get_value("User", u, "full_name") or u} for u in users if u != doc.owner]
+
+
+@frappe.whitelist(methods=["GET"])
+def share_options(note: str):
+	"""The people a page can be shared with: the other members of its space who can log in, [{value: login, label: name}]."""
+	doc = permissions.get_doc_checked("Life Note", note)
+	space = frappe.get_doc("Life Space", doc.space)  # the note's own permission was checked above
+	users = {m.user for m in space.get("members") or []} | ({space.owner_user} if space.get("owner_user") else set())
+	users = {u for u in users if u and u != doc.owner and frappe.db.get_value("User", u, "enabled") and not permissions.is_agent(u)}
+	return sorted(({"value": u, "label": frappe.db.get_value("User", u, "full_name") or u} for u in users), key=lambda r: r["label"].lower())
+
+
+def _user_of(person: str, space: str) -> str:
+	"""The login of a person from the space's People (or a login given as it is), who must be a member of the space."""
+	user = frappe.db.get_value("Life Person", person, "user") if frappe.db.exists("Life Person", person) else person
+	if not user or not frappe.db.exists("User", user):
+		frappe.throw(_("{0} has no login, so a page cannot be shared with them.").format(frappe.db.get_value("Life Person", person, "full_name") or person), title=_("Cannot share"))
+	if space not in permissions.user_spaces(user):
+		frappe.throw(_("{0} is not in this page's space.").format(user), title=_("Cannot share"))
+	return user
+
+
+@frappe.whitelist(methods=["POST"])
+def set_visibility(note: str, visibility: str, people: str | builtins.list | None = None):
+	"""Who sees a page you own: Private (only you), Shared (you and the named `people`: a person of the space, or a login) or Everyone in the space. Shared uses
+	Frappe's sharing, so the page's Share list is the one record of who. Only its owner changes this; an agent cannot."""
+	if permissions.is_agent():
+		frappe.throw(_("An agent cannot change who sees a page."), frappe.PermissionError, title=_("Agents cannot share pages"))
+	if visibility not in ("Private", "Shared", "Everyone"):
+		frappe.throw(_("A page is Private, Shared or for Everyone."), title=_("Visibility not understood"))
+	doc = permissions.get_doc_checked("Life Note", note, "write")
+	if doc.owner != frappe.session.user:
+		frappe.throw(_("Only the page's owner changes who sees it."), frappe.PermissionError, title=_("Not your page"))
+	users = {_user_of(p, doc.space) for p in parse(people, []) if p} - {doc.owner} if visibility == "Shared" else set()
+	if visibility == "Shared" and not users:
+		frappe.throw(_("Choose who to share it with."), title=_("Nobody chosen"))
+	doc.visibility = visibility
+	doc.flags.keep_touched = True
+	doc.save()
+	have = set(frappe.get_all("DocShare", filters={"share_doctype": "Life Note", "share_name": doc.name}, pluck="user", limit=500))  # system: the owner is changing their own page's list
+	for u in have - users:
+		frappe.share.remove("Life Note", doc.name, u, flags={"ignore_permissions": True})  # system: only the owner got here
+	for u in users - have:
+		frappe.share.add("Life Note", doc.name, u, read=1, write=0, share=0, flags={"ignore_share_permission": True, "ignore_permissions": True})
+	return get(doc.name)
+
+
 def version_of(doc):
 	"""A token that changes with every save: the modified timestamp to the microsecond."""
 	return str(doc.modified)
@@ -126,7 +200,8 @@ def version_of(doc):
 
 @frappe.whitelist(methods=["POST"])
 def save(note: str | None = None, space: str | None = None, title: str | None = None, content_md: str | None = None, area: str | None = None, goal: str | None = None, parent_note: str | None = None,
-		also_in: str | builtins.list | None = None, base_version: str | None = None, summary: str | None = None, collection: str | None = None):
+		also_in: str | builtins.list | None = None, base_version: str | None = None, summary: str | None = None, collection: str | None = None,
+		person: str | None = None):
 	"""Create or change a note. On save its [[Title]] links are parsed and stored in Life Link.
 	`base_version` is the `version` the editor started from. If the note changed since (an agent's edit, another device),
 	nothing is saved and the answer is {"conflict": true, "current": <the note as it is now>}."""
@@ -148,7 +223,7 @@ def save(note: str | None = None, space: str | None = None, title: str | None = 
 		doc.summary = summary
 	if collection and not note:
 		doc.collection = collection  # a new page straight into the wiki; moving an existing page is wiki.move
-	for field, value in (("area", area), ("goal", goal), ("parent_note", parent_note)):
+	for field, value in (("area", area), ("goal", goal), ("parent_note", parent_note), ("person", person)):
 		if value is not None:
 			doc.set(field, value or None)
 	if also_in is not None:

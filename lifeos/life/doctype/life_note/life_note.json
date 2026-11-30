@@ -23,10 +23,13 @@
   "also_in",
   "goal",
   "is_sensitive",
+  "visibility",
   "is_archived",
   "archived_on",
   "archive_reason",
   "person",
+  "merged_into_doctype",
+  "merged_into",
   "someday_section",
   "is_someday",
   "someday_on",
@@ -151,6 +154,13 @@
    "description": "Follows the Vault rules: hidden from agents unless the space allows it, read by Ask only if the space allows it. Only the space's owner can unmark it."
   },
   {
+   "fieldname": "visibility",
+   "fieldtype": "Select",
+   "label": "Visibility",
+   "options": "\nPrivate\nShared\nEveryone",
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "is_archived",
    "fieldtype": "Check",
    "label": "Is Archived",
@@ -173,6 +183,21 @@
    "fieldtype": "Link",
    "label": "About (person or organisation)",
    "options": "Life Person"
+  },
+  {
+   "fieldname": "merged_into_doctype",
+   "fieldtype": "Data",
+   "label": "Merged into (type)",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "Issue 172: the Brain's page of this note now lives on its subject."
+  },
+  {
+   "fieldname": "merged_into",
+   "fieldtype": "Data",
+   "label": "Merged into",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "someday_section",

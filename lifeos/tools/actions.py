@@ -29,7 +29,7 @@ ABILITY = {
 	"pages.create": ("write_pages", "Create a page"),
 	"pages.update": ("write_pages", "Change a page"),
 	"people.add": ("write_pages", "Add a person"),
-	"notes.save": ("write_pages", "Save a note"),
+	"notes.save": ("write_pages", "Save a page"),
 	"tasks.add": ("add_planning", "Add a task"),
 	"events.add": ("add_planning", "Add an event"),
 	"tasks.hand_off": ("add_planning", "Hand off a task"),

@@ -1,5 +1,6 @@
 """Links between records: backlinks, the [[ picker, and link resolution for rendering."""
 import frappe
+from frappe import _
 
 from lifeos.library import links as rules
 from lifeos import permissions
@@ -28,7 +29,8 @@ def _title(doctype, name):
 
 @frappe.whitelist(methods=["GET"])
 def backlinks(doctype: str, name: str):
-	"""Records that link to this one with [[Title]], plus records tied to it by a field."""
+	"""Everything connected to this record (the Related tab, issue 172): records that link to it with [[Title]], records tied to it by a field, chats about it and
+	connections added by hand. Each row has `kind`, `why`, `route` and `date` (when it last changed); newest first. A pane hides the kinds its own tabs already show."""
 	doc = permissions.get_doc_checked(doctype, name)
 	out, seen = [], set()
 
@@ -43,21 +45,42 @@ def backlinks(doctype: str, name: str):
 				return
 		seen.add((dt, n))
 		out.append({"doctype": dt, "name": n, "title": _title(dt, n), "kind": KIND.get(dt, dt.replace("Life ", "")),
-			"why": why, "route": rules.route_of(dt, n)})
+			"why": why, "route": rules.route_of(dt, n), "date": str(frappe.db.get_value(dt, n, "modified") or "")})
 
 	for r in frappe.get_list("Life Link", filters={"to_doctype": doctype, "to_name": name, "space": doc.space, "origin": ("in", ("Text", ""))}, fields=["from_doctype", "from_name"], limit=100):
 		add(r.from_doctype, r.from_name, "links here")
+	for r in frappe.get_list("Life Link", filters={"from_doctype": doctype, "from_name": name, "space": doc.space, "origin": "Owner"}, fields=["to_doctype", "to_name"], limit=100):
+		add(r.to_doctype, r.to_name, "linked by you")
+	for r in frappe.get_list("Life Link", filters={"to_doctype": doctype, "to_name": name, "space": doc.space, "origin": "Owner"}, fields=["from_doctype", "from_name"], limit=100):
+		add(r.from_doctype, r.from_name, "linked by you")
 	for dt, field, why in FIELD_TIES.get(doctype, []):
 		for n in frappe.get_list(dt, filters={field: name, "space": doc.space}, pluck="name", limit=50, order_by="creation desc"):
 			add(dt, n, why)
 	for r in frappe.get_all("Life Ask Thread", filters={"user": frappe.session.user, "scope_doctype": doctype, "scope_name": name}, fields=["name", "title"], order_by="creation desc", limit=20):  # system: the person's own chats about this record (#170)
 		if ("Life Ask Thread", r.name) not in seen:
 			seen.add(("Life Ask Thread", r.name))
-			out.append({"doctype": "Life Ask Thread", "name": r.name, "title": r.title or "Untitled chat", "kind": "Chat", "why": "a chat about this", "route": f"?open=ask:{r.name}"})
+			out.append({"doctype": "Life Ask Thread", "name": r.name, "title": r.title or "Untitled chat", "kind": "Chat", "why": "a chat about this", "route": f"?open=ask:{r.name}",
+				"date": str(frappe.db.get_value("Life Ask Thread", r.name, "modified") or "")})
 	for field, why in (("inbox_item", "source"), ("goal", "goal"), ("carried_from", "carried from"), ("parent_note", "parent note")):
 		if doc.meta.has_field(field) and doc.get(field):
 			add(doc.meta.get_field(field).options, doc.get(field), why)
+	out.sort(key=lambda r: r["date"], reverse=True)
 	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def add(doctype: str, name: str, to_doctype: str, to_name: str):
+	"""+ Link something: connect this record to another of its space by hand. Shown under Related on both. Nothing is changed in either record's text."""
+	doc = permissions.get_doc_checked(doctype, name, "write")
+	if to_doctype not in LINKABLE or doctype not in LINKABLE:
+		frappe.throw(_("That kind of record cannot be linked."), title=_("Cannot link"))
+	target = permissions.get_doc_checked(to_doctype, to_name)
+	if target.space != doc.space or (doctype, name) == (to_doctype, to_name):
+		frappe.throw(_("Link a different record of the same space."), title=_("Cannot link"))
+	if not frappe.db.exists("Life Link", {"from_doctype": doctype, "from_name": name, "to_doctype": to_doctype, "to_name": to_name, "origin": "Owner"}):
+		frappe.get_doc({"doctype": "Life Link", "space": doc.space, "from_doctype": doctype, "from_name": name, "to_doctype": to_doctype, "to_name": to_name,
+			"origin": "Owner", "link_text": _title(to_doctype, to_name)[:140]}).insert(ignore_permissions=True)  # system: both records were checked above
+	return backlinks(doctype, name)
 
 
 @frappe.whitelist(methods=["GET"])

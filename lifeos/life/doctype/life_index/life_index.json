@@ -23,6 +23,7 @@
   "intent",
   "assistant",
   "collection",
+  "visibility",
   "thumbnail",
   "vault_locked",
   "last_opened_on"
@@ -135,6 +136,11 @@
    "fieldtype": "Select",
    "label": "Collection",
    "options": "\nMy notes\nWiki"
+  },
+  {
+   "fieldname": "visibility",
+   "fieldtype": "Data",
+   "label": "Visibility"
   },
   {
    "fieldname": "thumbnail",

@@ -45,11 +45,16 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | one assistant: the owner's requests through an agent, the gate, `tasks_add`/`events_add`, Activity's Assistant rows, the name and the failed job | `test_agents.TestOneAssistant`, `test_permissions.TestOnlyTheOwnerIsTheOwner` | `BRAIN.73`, `SETTINGS.45`, `SETTINGS.46` |
 | Chat finishes, reopens and merges tasks, each with Undo (`finish_task`, `reopen_task`, `merge_tasks`) | `test_agents.TestFlow` | `TODAY.82` |
 | Chat writes a message to a person and sends it only on Send or yes (`message`, `send_message`, `edit_message`; the draft card) | `test_agents.TestMessageDrafts` | `TODAY.83` |
+| Goals by area on Today groups by the top-level area, path on each row, "also in", one way to write progress and date | `test_today.TestDashboard` | `TODAY.108` |
 | Chat about this starts a new chat about the record, earlier chats about it are one line above the composer, and a thread always opens at its last message | `test_chat.TestChat` | `TODAY.104`, `TODAY.105`, `TODAY.106` |
 | What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
 | A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the Waiting on me and Waiting on others cards; a waiting task on Today from its check-by or when starred; Copied on in a person's Mentions | `test_brain.TestRoutes`, `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
+| Notes and pages are one kind: the patch (dry run, nothing lost, second run changes nothing), a page is Private until shared through Frappe's sharing, a shared page is read-only to the person it is shared with, your pages of a goal and a person, the old save names | `test_library.TestYourPages` | `LIBRARY.64`, `GOALS.85` |
+| A goal's People are worked out from tasks, hand-offs and filed emails, most involved first; a pin stands alone and un-pin removes it; a person's goals read the same links | `test_goals.TestGoalPeople` | `GOALS.85`, `LIBRARY.64` |
+| A sender linked to exactly one goal is a clue for the Brain; one in three goals gives none; the Brain never pins | `test_brain.TestGoalClue` | |
+| The Brain's page lives on its subject: the merge (dry run, links moved, note archived, second run changes nothing), the wiki pass and `wiki.get_page`/`update_page` on the one store, Correct this | `test_library.TestBrainPagesLiveOnSubjects` | `LIBRARY.62`, `LIBRARY.63`, `TODAY.107` |
 | relayed conversations (`chats.relay`) in Chat's History | `test_library.TestRelayedChat` | `BRAIN.74` |
 | the agent connector (`agent/connector/`) | `test_agents.TestConnector` | `BRAIN.49` to `BRAIN.51` |
 | Google through Life OS: acts, switches, the log and undo | `test_agents.TestGoogleActs`, `test_gmail.TestMailSearch`, `test_gmail.TestMailSearch` | `BRAIN.52` to `BRAIN.54` |
@@ -77,7 +82,7 @@ What opens over every screen: layers, the URL that holds them, Back and Esc, the
 - `CORE.8` G3: no raw `<button>`, `<select>`, `<input>` or `<textarea>` outside `components/ui/`; a fixture with a raw `<select>` fails
 - `CORE.9` G4: every file in `components/ui/` is listed in `COMPONENTS.md`; a hand-built row or heading in a file outside the baseline fails
 
-### Today (`tools/acceptance/today.mjs`, 66 checks)
+### Today (`tools/acceptance/today.mjs`, 67 checks)
 
 Day, Week, Month and Year, the numbers that open lists, Reset, rhythm banners, the first-run guide, Today's tasks.
 
@@ -165,6 +170,8 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.104` Chat about this on a task opens a new empty chat with the About chip and focus; the chat is then on the task's Links, at 390 and 1440 px
 - `TODAY.105` a task with two earlier chats shows "2 earlier chats about this" and open lists both
 - `TODAY.106` a long thread opened from History lands on its last message
+- `TODAY.108` Week › Goals: each heading is a top-level area appearing once, each row shows its path and a short date, at 390 and 1440 px
+- `TODAY.107` a task's Related tab groups what is connected by kind and offers + Link something; a goal's Related does not repeat its tasks, at 390 and 1440 px
 - `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.99` a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page, at 390 and 1440 px
 - `TODAY.100` a task made from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email (tinted), the digest link opens the digest on that line (tinted, fading), and Back returns to the task, at 390 and 1440 px
@@ -266,7 +273,7 @@ Unit tests: `test_capture.py`; `test_brain.py`; `test_gmail.py`; `test_agents.py
 - `BRAIN.68` a reason line on a Needs you row has no "Jai" and no "requested"
 - `BRAIN.54` the daily email digest is one Brain item of the real people's mail by inbox, each line with Open in Gmail and File it; File it makes the thread's own item
 
-### Goals (`tools/acceptance/goals.mjs`, 75 checks)
+### Goals (`tools/acceptance/goals.mjs`, 76 checks)
 
 By area, All tasks, No goal, Cycles and the 12 Week Year, the goal page and its edit form, focuses, horizons, Someday.
 
@@ -353,10 +360,11 @@ Unit tests: `test_goals.py`; `test_tasks.py` (All tasks, No goal, task filters a
 - `GOALS.80` with no 12 Week Year Goals opens on All open (This cycle is not offered, `?show=cycle` falls back), both goals show under their focuses, Career's chip says 1, and a focus with no goal is one line with + Annual goal
 - `GOALS.81` adding Career to a goal's also in from its layer lists it under Career marked also in (counted once), and opening it there opens the same goal
 - `GOALS.84` ⋯ › Drop removes a task from the Goals lists (there is no Archive on the card); it is still found in search and shows Dropped
+- `GOALS.85` a goal's Pages show the Brain's page and then your pages with their visibility chip, + New page opens a page filed under the goal and its area; People shows who is linked ("1 hand-off") and Pin someone adds one with ★, at 390 and 1440 px
 - `GOALS.83` Goals' place tabs show one line, at 390 and 1440 px in light and dark
 - `GOALS.82` Goals with an also-in goal and a focus with no goal fits at 390 and 1440 px in light and dark
 
-### Library (`tools/acceptance/library.mjs`, 52 checks)
+### Library (`tools/acceptance/library.mjs`, 55 checks)
 
 Everything, Notes, Documents, People, Chats, files, search and the graph, and the list screens' panes, filters and remembered views.
 
@@ -378,7 +386,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.14` conflict: an agent edits the open page; typing then saving shows the conflict and nothing is lost
 - `LIBRARY.15` wiki rules: the agent cannot edit My notes or the rules page; a stale version is a conflict; Undo restores and logs Reverted; Keep in My notes stops the agent
 - `LIBRARY.16` Health lists a broken [[link]] and an orphan page
-- `LIBRARY.17` Library's tabs are Everything, Notes, Documents, People and Chats; each opens from its tab and its path
+- `LIBRARY.17` Library's tabs are Everything, Pages, People, Documents and Chats; each opens from its tab and its path
 - `LIBRARY.18` Library > Notes: the assistant's notes carry "Kept by the assistant" with the rules on top; Written by me leaves them out; the Changes view shows a diff and Undo resto…
 - `LIBRARY.19` A Vault document is a capture of kind Document, marked sensitive, with its expiry; the agent cannot read it, nor a note marked sensitive, while the switch is off; only…
 - `LIBRARY.20` on an empty space the Library says what will appear and offers + Capture; People says the same
@@ -405,7 +413,7 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.41` with no AI key, Ask says it needs one, links to Settings › AI and shows what search finds for the same words
 - `LIBRARY.42` a company page shows its header with the status and part, the brief with source numbers, Open, People, Files, Timeline and Your notes; a source number opens its email
 - `LIBRARY.43` Pin puts the page in the sidebar with the company icon; a new link shows "· 1" until the page is opened; dragging reorders the pins
-- `LIBRARY.44` Library > Pages is the first section, filters by kind and by status, and lists the seeded pages
+- `LIBRARY.44` Library > Pages is the section after Everything, filters by kind and by status, and lists the seeded pages
 - `LIBRARY.45` Your notes takes text, and a brief rewrite afterwards leaves it unchanged
 - `LIBRARY.46` the page, the list and a pin in light and dark: no script error, nothing cut off; on a phone the pins are at the top of Library
 - `LIBRARY.47` on an empty space Pages says what will appear and offers + Capture
@@ -415,6 +423,9 @@ Unit tests: `test_library.py`; `test_people.py`
 - `LIBRARY.59` a page made in Chat shows Sources 1 as "Chat · date · title" and the row opens that chat in the Drawer, at 390 and 1440 px
 - `LIBRARY.60` in Everything an organisation reads "Organisation · n people" and a person "Person · <their organisation>", at 390 and 1440 px
 - `LIBRARY.61` a person's Mentions show the lines they were copied on, marked "copied", at 390 and 1440 px
+- `LIBRARY.62` a person joined to their wiki page appears once in Everything; their pane says "Kept by the Brain" with source chips, offers no editor, and Correct this adds a note, at 390 and 1440 px
+- `LIBRARY.64` the Library has no Notes tab (Everything, Pages, People, Documents, Chats, Files); a page's visibility chip goes Private, Shared with a person, and back; a person's pane lists their goals ("1 hand-off") and your pages about them with + New page, at 390 and 1440 px
+- `LIBRARY.63` People: the Organisation filter shows only organisations with their count of people, a person's row shows their organisation, and the waiting, this-month and last-contact columns are there, at 390 and 1440 px
 - `LIBRARY.57` a vault document opened in the Drawer is never kept in IndexedDB, a task is, and logging out leaves nothing there
 - `LIBRARY.54` the person picker is readable in light and dark, and nothing scrolls sideways
 - `LIBRARY.53` ⋯ › Hand off… opens the same dialog and person picker

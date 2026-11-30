@@ -125,6 +125,7 @@ def park(doc, auto=False):
 	before = doc.status
 	parked = frappe.get_doc({"doctype": "Life Note", "space": doc.space, "title": (doc.title or "Parked capture")[:140], "area": doc.area or None,
 		"content_md": doc.summary_md or (doc.raw_text or "")[:4000] or "", "inbox_item": doc.name, "is_someday": 1,
+		"visibility": "Everyone",  # the space's parking place, not a page of the person or job that parked it (issue 173)
 		"someday_on": today(), "someday_review_on": someday.review_date(), "someday_note": "Parked from the Inbox after it waited too long." if auto else None})
 	parked.insert()
 	pending = frappe.get_all("Life Proposal", filters={"inbox_item": doc.name, "status": "Pending"}, pluck="name")

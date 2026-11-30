@@ -465,15 +465,45 @@ def brain_line(space, start, end):
 	return {"parts": parts, "numbers": {"came_in": f["came_in"], "filed": f["filed"], "to_waiting": to_waiting(space, start, end), "to_you": f["waiting"], "rules": n_rules}}
 
 
+def _goal_sub(percent, date):
+	"""One way to write a goal's progress and date: "0% · by 1 Dec 2027", "by 31 Dec 2027", or just "40%"."""
+	by = _("by {0}").format(_full(date)) if date else None
+	if percent is None:
+		return by
+	return f"{percent}% · {by}" if by else f"{percent}%"
+
+
 def goals_panel(space, now, title=None):
+	"""Goals by area: one group for each top-level area (in the Goals page's order), each row with its path below the top area."""
 	rows = goal_rows(space, now)
-	areas = names_map("Life Area", [r.area for r in rows if r.area], "area_name")
+	tree = frappe.get_list("Life Area", filters={"space": space}, fields=["name", "area_name", "parent_area", "sort_order"], order_by="sort_order asc, area_name asc", limit=5000)
+	info = {a.name: a for a in tree}
+	order = {a.name: i for i, a in enumerate(a for a in tree if not a.parent_area)}
+
+	def chain(area):  # the area's names from the top down
+		out = []
+		while area in info and len(out) < 20:
+			out.append(info[area])
+			area = info[area].parent_area
+		return out[::-1]
+
+	also = goals_api._also_in_of(rows)
 	by = {}
 	for r in rows:
-		by.setdefault(r.area, []).append(row(r.title, _("{0}% · by {1}").format(r.percent, r.date) if r.percent is not None and r.date else (f"{r.percent}%" if r.percent is not None else r.date),
-			f"goal:{r.name}", percent=r.percent, tone="warn" if r.behind else None))
-	groups = [{"area": areas.get(a) or _("No area"), "rows": rs} for a, rs in by.items()]
+		names = chain(r.area)
+		top = names[0].name if names else None
+		path = " › ".join(a.area_name for a in names[1:])
+		others = [info[o].area_name for o in also.get(r.name, []) if o in info and o != r.area]
+		by.setdefault(top, []).append((path, row(r.title, _goal_sub(r.percent, r.date), f"goal:{r.name}", percent=r.percent, tone="warn" if r.behind else None,
+			path=path or None, also_in=(_("also in {0}").format(", ".join(others)) if others else None))))
+	groups = [{"area": info[t].area_name if t else _("No area"), "rows": [x[1] for x in sorted(rs, key=lambda x: x[0].lower())]}
+		for t, rs in sorted(by.items(), key=lambda kv: (kv[0] is None, order.get(kv[0], 9999)))]
 	return panel("goals", title or _("Goals by area"), [], groups=groups, kind="goals")
+
+
+def _full(d):
+	d = getdate(d)
+	return f"{d.day} {SHORT[d.month - 1]} {d.year}"
 
 
 def _short(d):

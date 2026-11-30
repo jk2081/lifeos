@@ -1513,3 +1513,38 @@ class TestGoalsFolder(LifeTestCase):
 				continue
 			goalish = [f for f in os.listdir(path) if "goal" in f.lower() or f.startswith(("Habit", "Cycle"))]
 			self.assertEqual(goalish, [], f"components/{folder} holds goal components")
+
+
+class TestGoalPeople(LifeTestCase):
+	"""A goal's People are worked out from what is linked to it (issue 173); the only hand-made thing is a pin."""
+
+	def test_1_people_come_from_tasks_hand_offs_and_filed_emails_most_involved_first_and_a_pin_stands_alone(self):
+		goal = self.make("Life Goal", title="Sell it q173", horizon="Long term")
+		deven = self.make("Life Person", full_name="Deven q173")
+		sub = self.make("Life Person", full_name="Subhangee q173")
+		kartik = self.make("Life Person", full_name="Kartik q173")
+		other = self.make("Life Goal", title="Elsewhere q173", horizon="Long term")
+		for t in ("one", "two"):
+			task = self.make("Life Task", title=f"Task {t} q173", goal=goal.name)
+			self.make("Life Link", from_doctype="Life Task", from_name=task.name, to_doctype="Life Person", to_name=deven.name, origin="Brain")
+		self.make("Life Task", title="Hand-off q173", goal=goal.name, waiting_on_person=sub.name, status="Waiting")
+		for n in range(3):
+			mail = self.make("Life Inbox Item", title=f"Mail {n} q173", goal=goal.name, source_system="gmail", status="Done")
+			self.make("Life Link", from_doctype="Life Inbox Item", from_name=mail.name, to_doctype="Life Person", to_name=sub.name, origin="Brain")
+		elsewhere = self.make("Life Task", title="Not here q173", goal=other.name)
+		self.make("Life Link", from_doctype="Life Task", from_name=elsewhere.name, to_doctype="Life Person", to_name=kartik.name, origin="Brain")
+		rows = goals.people(goal.name)
+		self.assertEqual([(r["title"], r["line"]) for r in rows], [("Subhangee q173", "3 emails · 1 hand-off"), ("Deven q173", "2 tasks")])  # most involved first
+		pinned = goals.pin_person(goal.name, kartik.name)
+		self.assertEqual([(r["title"], r["pinned"], r["line"]) for r in pinned][-1], ("Kartik q173", True, "pinned · nothing linked yet"))
+		link = frappe.get_doc("Life Link", {"from_doctype": "Life Goal", "from_name": goal.name, "to_name": kartik.name})
+		self.assertEqual((link.origin, link.what), ("Owner", "pinned"))
+		self.assertEqual(len(goals.pin_person(goal.name, kartik.name)), 3)  # pinning twice is one pin
+		from lifeos.library import goal_people
+		self.assertEqual([g["title"] for g in goal_people.goals_of(deven.name)], ["Sell it q173"])  # the same links read the other way
+		self.assertEqual(goal_people.goals_of(kartik.name)[0]["name"], other.name)
+		self.assertEqual([r["title"] for r in goals.unpin_person(goal.name, kartik.name)], ["Subhangee q173", "Deven q173"])
+		self.assertFalse(frappe.db.exists("Life Link", {"from_doctype": "Life Goal", "from_name": goal.name, "to_name": kartik.name}))
+		self.assertEqual(goals.get(goal.name)["tabs"]["people"], 2)
+		frappe.set_user(AGENT)
+		self.assertRaises(frappe.PermissionError, goals.pin_person, goal.name, kartik.name)

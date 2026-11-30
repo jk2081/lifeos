@@ -291,12 +291,12 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
     await s.api('library.save', { space: SPACE, title: `UX child ${width} ${stamp}`, content_md: 'A child.', area: uxArea, parent_note: parent })
     const leaf = one('Life Note', "is_archived=0 and name not in (select ifnull(parent_note,'') from `tabLife Note`)")
     const KINDS = [
-      ['task:' + one('Life Task', 'is_archived=0'), ['Details', 'Notes', 'Links']],
-      ['note:' + parent, ['Note', 'Notes under this one', 'Links']],
-      ['note:' + leaf, ['Note', 'Links']],
+      ['task:' + one('Life Task', 'is_archived=0'), ['Details', 'Notes', 'Related']],
+      ['note:' + parent, ['Page', 'Notes under this one', 'Related']],
+      ['note:' + leaf, ['Page', 'Related']],
       ['goal:' + one('Life Goal', "horizon='12 weeks'"), null], // Actions, Tasks, History across cycles, Links
-      ['goal:' + ux.goal, ['Tasks', 'Links']], // an open-ended goal (a project before set 6) has no actions
-      ['chat:' + one('Life Chat Log', "is_archived=0 and ifnull(transcript_md, '')=''"), ['Summary', 'Open items', 'Made from this', 'Links']],
+      ['goal:' + ux.goal, ['Tasks', 'Pages', 'People', 'Related']], // an open-ended goal (a project before set 6) has no actions
+      ['chat:' + one('Life Chat Log', "is_archived=0 and ifnull(transcript_md, '')=''"), ['Summary', 'Open items', 'Made from this', 'Related']],
       ['vault:' + one('Life Vault Document', 'is_archived=0'), ['Details', 'File']],
       ['day:' + today, []], ['vault:new', []],
     ]
@@ -306,7 +306,7 @@ print(json.dumps(counts.overdue_tasks("${SPACE}")))`).split('\n').pop())
       await paneTitle()
       await settle()
       const got = await tabsOf()
-      const expect = want || (got.includes('History across cycles') ? ['Actions', 'Tasks', 'History across cycles', 'Links'] : ['Actions', 'Tasks', 'Links'])
+      const expect = want || (got.includes('History across cycles') ? ['Actions', 'Tasks', 'History across cycles', 'Pages', 'People', 'Related'] : ['Actions', 'Tasks', 'Pages', 'People', 'Related'])
       must(JSON.stringify(got) === JSON.stringify(expect), `${ref}: tabs ${JSON.stringify(got)}, not ${JSON.stringify(expect)}`)
       if (!expect.length) { must(!(await pg.locator('[data-pane-tabs]').count()), `${ref}: a tab bar with no tabs`); continue }
       // the last tab is in the URL as ptab= and survives a reload; the first adds nothing
@@ -549,13 +549,13 @@ except frappe.PermissionError:
     must(p.name, '')
   })
 
-  await check('LIBRARY.17', `${width} px: Library's tabs are Everything, Notes, Documents, People and Chats; each opens from its tab and its path`, async () => {
+  await check('LIBRARY.17', `${width} px: Library's tabs are Everything, Pages, People, Documents and Chats; each opens from its tab and its path`, async () => {
     // set 6: the sidebar's Records (Sources, Notes, Wiki, Vault, Timeline) became Library's tabs; issue 14 gave it its own
     await s.open('/life')
     await nav('Library')
     must(new URL(pg.url()).pathname === '/life/library', `Library opened ${new URL(pg.url()).pathname}`)
     const bar = pg.locator('[data-place-tabs]').first()
-    for (const [t, p] of [['notes', '/life/library/notes'], ['documents', '/life/library/documents'], ['people', '/life/library/people'], ['chats', '/life/library/chats'], ['all', '/life/library']]) {
+    for (const [t, p] of [['pages', '/life/library/pages'], ['people', '/life/library/people'], ['documents', '/life/library/documents'], ['chats', '/life/library/chats'], ['all', '/life/library']]) {
       await bar.locator(`[data-tab="${t}"]`).click()
       await pg.waitForLoadState('networkidle')
       await settle()
@@ -688,8 +688,8 @@ frappe.db.sql("update \`tabLife Person\` set space = %s where space = %s", ("${S
 out = {}
 mk = lambda **v: frappe.get_doc({"space": "${SPACE}", **v}).insert(ignore_permissions=True).name
 career = frappe.db.get_value("Life Area", {"space": "${SPACE}", "area_name": "Career", "parent_area": ("is", "not set")})
-out["note"] = mk(doctype="Life Note", title="${T('note')}", content_md="the ${WORD} idea", area=career)
-out["other"] = mk(doctype="Life Note", title="${T('plain')}", content_md="nothing special here")
+out["note"] = mk(doctype="Life Note", visibility="Everyone", title="${T('note')}", content_md="the ${WORD} idea", area=career)
+out["other"] = mk(doctype="Life Note", visibility="Everyone", title="${T('plain')}", content_md="nothing special here")
 out["wiki"] = mk(doctype="Life Note", title="${T('org')}", collection="Wiki", summary="Organisation · Honda dealer", content_md="x")
 out["doc"] = mk(doctype="Life Vault Document", title="${T('passport')}", doc_type="ID")
 out["chat"] = mk(doctype="Life Chat Log", title="${T('chat')}", assistant="Claude", date=frappe.utils.today(), summary_md="s", open_items=[{"text": "do it", "status": "Open"}, {"text": "and it", "status": "Open"}])
@@ -796,7 +796,7 @@ print(json.dumps({"listed": any(r["name"] == "${ids.doc}" for r in rows), "other
         must(where.x > title.x && date.x > where.x && Math.abs(title.y - date.y) < 40, 'the row is not side by side')
       }
       const tabs = await pg.locator('[data-place-tabs] [data-tab]').evaluateAll((els) => els.map((e) => e.dataset.tab))
-      must(['all', 'notes', 'documents', 'people', 'chats'].every((t) => tabs.includes(t)), 'a tab is missing: ' + tabs.join())
+      must(['all', 'pages', 'people', 'documents', 'chats'].every((t) => tabs.includes(t)), 'a tab is missing: ' + tabs.join())
       must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
     })
   } finally {
@@ -974,8 +974,8 @@ out = {}
 out["org"] = mk(doctype="Life Person", full_name="${T('Acme Ltd')}", kind="Organisation")
 out["asha"] = mk(doctype="Life Person", full_name="${T('Asha')}", kind="Person", organisation=out["org"], role="Buyer")
 out["ravi"] = mk(doctype="Life Person", full_name="${T('Ravi')}", kind="Person", organisation=out["org"])
-out["old"] = mk(doctype="Life Note", title="${T('old note')}", content_md="Met ${T('Asha')} in May.")
-out["new"] = mk(doctype="Life Note", title="${T('new note')}", content_md="${T('Asha')} sent the papers.")
+out["old"] = mk(doctype="Life Note", visibility="Everyone", title="${T('old note')}", content_md="Met ${T('Asha')} in May.")
+out["new"] = mk(doctype="Life Note", visibility="Everyone", title="${T('new note')}", content_md="${T('Asha')} sent the papers.")
 out["task"] = mk(doctype="Life Task", title="${T('chase papers')}", status="Waiting", waiting_on="the bank", waiting_on_person=out["asha"])
 frappe.db.sql("update \`tabLife Index\` set record_date = '2026-05-01' where ref_name = %s", out["old"])
 print(json.dumps(out))`).split('\n').pop()))
@@ -1270,11 +1270,11 @@ subjects.link("${SPACE}", "Life Inbox Item", it, "Life Person", "${seeded.org}")
         must(JSON.stringify((await pinsOf()).map((p) => p.name)) === JSON.stringify([second, seeded.org]), 'dragging did not reorder the pins: ' + JSON.stringify((await pinsOf()).map((p) => p.name)))
       })
 
-      await check('LIBRARY.44', `${width} px: Library > Pages is the first section, filters by kind and by status, and lists the seeded pages`, async () => {
+      await check('LIBRARY.44', `${width} px: Library > Pages is the section after Everything, filters by kind and by status, and lists the seeded pages`, async () => {
         await u.open('/life/library/pages')
         await pg.locator('[data-library-pages][data-loaded="1"]').waitFor({ timeout: 15000 })
         const tabs = await pg.locator('[data-place-tabs] [role="tab"], [data-place-tabs] button').allInnerTexts()
-        must(tabs[0]?.trim().startsWith('Pages'), 'Pages is not the first section: ' + tabs.join(' | '))
+        must(tabs[1]?.trim().startsWith('Pages'), 'Pages is not the section after Everything: ' + tabs.join(' | '))
         const rows = () => pg.locator('[data-pages-row]').evaluateAll((els) => els.map((e) => ({ name: e.dataset.name, kind: e.dataset.kind, status: e.dataset.status })))
         const has = async (n) => (await rows()).some((r) => r.name === n)
         must((await has(seeded.org)) && (await has(seeded.people[0])) && (await has(seeded.part)), 'the seeded company, person and part are not listed')
@@ -1724,5 +1724,156 @@ frappe.db.delete("Life Inbox Item", {"title": "I164L mail ${width} ${stamp}"})`)
   } finally {
     clean()
     await s.ctx.close()
+  }
+}
+
+// ---- the Brain's pages live on their subjects, and the People list (issue 172) ----
+{
+  const T = `I172 Amit ${stamp}`
+  const seeded = JSON.parse(bench(`import json
+from lifeos.library import subject_pages
+sp = "${SPACE}"
+org = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Works", "kind": "Organisation"}).insert(ignore_permissions=True).name
+person = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T}", "kind": "Person", "organisation": org, "role": "Plant head"}).insert(ignore_permissions=True).name
+item = frappe.get_doc({"doctype": "Life Inbox Item", "space": sp, "title": "${T} email", "source_type": "Email", "status": "Done", "raw_text": "x"}).insert(ignore_permissions=True).name
+note = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T}", "collection": "Wiki", "summary": "Person", "content_md": "He runs the plant. [1]", "sources": [{"source_doctype": "Life Inbox Item", "source_name": item}]}).insert(ignore_permissions=True)
+subject_pages.join(note)
+print(json.dumps({"org": org, "person": person, "note": note.name}))`).split('\n').pop())
+  try {
+    for (const width of WIDTHS) {
+      const u = await session('owner@lifeos.test', width)
+      const pg = u.page
+      const errors = []
+      pg.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+      try {
+        await check('LIBRARY.62', `${width} px: a person joined to their wiki page appears once in Everything; their pane says "Kept by the Brain" with source chips, offers no editor, and Correct this adds a note`, async () => {
+          await u.open('/life/library?all=1&q=' + encodeURIComponent(T))
+          await pg.locator('[data-library-everything][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForTimeout(500)
+          const titles = await pg.locator('[data-lib-title]').evaluateAll((els) => els.map((e) => e.textContent.trim()))
+          must(titles.filter((t) => t === T).length === 1, `${T} is listed ${titles.filter((t) => t === T).length} times: ${titles.join()}`)
+          await u.open(`/life/today?open=person:${seeded.person}`)
+          await pg.locator('[data-person-pane] [data-brain-page]').waitFor({ timeout: 15000 })
+          const tag = await pg.locator('[data-brain-tag]').innerText()
+          must(tag.includes('Kept by the Brain') && /from 1 record/.test(tag), 'the tag reads: ' + tag)
+          must(await pg.locator('[data-brain-source]').count() === 1, 'the source chip is missing')
+          must(await pg.locator('[data-person-pane] textarea:not([data-brain-correct-text]), [data-person-pane] [contenteditable="true"], [data-person-pane] .cm-editor').count() === 0, 'an editor is offered')
+          await pg.locator('[data-brain-source]').click()
+          await pg.waitForFunction(() => new URL(location.href).searchParams.get('open')?.startsWith('source:'), null, { timeout: 8000 })
+          await u.open(`/life/today?open=person:${seeded.person}`)
+          await pg.locator('[data-brain-correct]').waitFor({ timeout: 15000 })
+          await pg.locator('[data-brain-correct]').click()
+          await pg.locator('[data-brain-correct-text]').fill('He runs two plants.')
+          await pg.locator('[data-brain-correct-save]').click()
+          await pg.locator('[data-brain-correct-text]').waitFor({ state: 'detached', timeout: 8000 })
+          let kept = false
+          for (let i = 0; i < 10 && !kept; i++) { kept = (await u.api('pages.get', { doctype: 'Life Person', name: seeded.person })).notes.some((n) => n.text === 'He runs two plants.'); if (!kept) await pg.waitForTimeout(500) }
+          must(kept, 'the correction was not kept as a note')
+          must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+          must(!errors.length, 'script errors: ' + errors.join(' | '))
+        })
+        await check('LIBRARY.63', `${width} px: People: the Organisation filter shows only organisations with their count of people, a person's row shows their organisation, and the columns are there`, async () => {
+          await u.open(`/life/library/people?kind=Organisation&q=${encodeURIComponent(T)}`)
+          await pg.locator('[data-library-people][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForFunction(() => document.querySelectorAll('[data-people-row]').length === 1, null, { timeout: 8000 })
+          const org = pg.locator('[data-people-row]')
+          must((await org.getAttribute('data-kind')) === 'Organisation', 'a person is listed under Organisation')
+          must((await org.locator('[data-people-line]').innerText()).includes('1 person'), 'the organisation does not say how many people it has: ' + await org.innerText())
+          await u.open(`/life/library/people?kind=Person&q=${encodeURIComponent(T)}`)
+          await pg.locator('[data-library-people][data-loaded="1"]').waitFor({ timeout: 10000 })
+          await pg.waitForFunction(() => document.querySelectorAll('[data-people-row]').length === 1, null, { timeout: 8000 })
+          const row = pg.locator('[data-people-row]')
+          must((await row.locator('[data-people-line]').innerText()).includes(`${T} Works`), 'the person does not show their organisation: ' + await row.innerText())
+          for (const col of ['data-people-waiting', 'data-people-month', 'data-people-last']) must(await row.locator(`[${col}]`).count() === 1, `the ${col} column is missing`)
+          must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+          must(!errors.length, 'script errors: ' + errors.join(' | '))
+        })
+      } finally {
+        await u.ctx.close()
+      }
+    }
+  } finally {
+    bench(`frappe.set_user("Administrator")
+for dt, f in (("Life Note", "title"), ("Life Inbox Item", "title")):
+    for n in frappe.get_all(dt, filters={f: ["like", "${T}%"]}, pluck="name"):
+        frappe.db.delete("Life Link", {"to_name": n})
+        frappe.delete_doc(dt, n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "${T}%"]}, pluck="name"):
+    frappe.db.delete("Comment", {"reference_doctype": "Life Person", "reference_name": n})
+    frappe.db.set_value("Life Person", n, "organisation", None)
+for n in frappe.get_all("Life Person", filters={"full_name": ["like", "${T}%"]}, pluck="name"):
+    frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)`)
+  }
+}
+
+// ---- notes and pages are one kind: the Library has no Notes tab, a page's visibility chip, a person's goals and your pages about them (issue 173) ----
+{
+  const T = `I173 ${stamp}`
+  const seeded = JSON.parse(bench(`import json
+sp = "${SPACE}"
+area = frappe.db.get_value("Life Area", {"space": sp, "is_life_area": 1, "is_archived": 0}, "name")
+g = frappe.get_doc({"doctype": "Life Goal", "space": sp, "title": "${T} goal", "horizon": "Long term", "area": area}).insert(ignore_permissions=True).name
+p = frappe.get_doc({"doctype": "Life Person", "space": sp, "full_name": "${T} Amit", "kind": "Person"}).insert(ignore_permissions=True).name
+frappe.get_doc({"doctype": "Life Task", "space": sp, "title": "${T} task", "goal": g, "area": area, "status": "Waiting", "waiting_on": "${T} Amit", "waiting_on_person": p}).insert(ignore_permissions=True)
+page = frappe.get_doc({"doctype": "Life Note", "space": sp, "title": "${T} page", "person": p, "area": area, "content_md": "About them."}).insert(ignore_permissions=True).name
+frappe.db.set_value("Life Note", page, "owner", "owner@lifeos.test")  # a page made here is Private to its owner
+space = frappe.get_doc("Life Space", sp)
+added = not any(m.user == "family@lifeos.test" for m in space.members)
+if added:
+    space.append("members", {"user": "family@lifeos.test", "access": "Read"})
+    space.save(ignore_permissions=True)
+print(json.dumps({"goal": g, "person": p, "page": page, "added": added}))`).split('\n').pop())
+  try {
+    for (const width of WIDTHS) {
+      const u = await session('owner@lifeos.test', width)
+      const pg = u.page
+      const errors = []
+      pg.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+      try {
+        await check('LIBRARY.64', `${width} px: the Library has no Notes tab; a page's visibility chip goes Private, Shared with a person, and back; a person's pane lists their goals and your pages about them`, async () => {
+          await u.open('/life/library')
+          await pg.locator('[data-place-tabs] [data-tab]').first().waitFor({ timeout: 15000 })
+          const tabs = await pg.locator('[data-place-tabs] [data-tab]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab')))
+          must(!tabs.includes('notes') && JSON.stringify(tabs) === JSON.stringify(['all', 'pages', 'people', 'documents', 'chats', 'files']), `Library's tabs are ${tabs}`)
+          await u.open(`/life/library?open=note:${seeded.page}`)
+          const chip = pg.locator('[data-visibility-chip]')
+          await chip.waitFor({ timeout: 15000 })
+          must((await chip.getAttribute('data-visibility')) === 'Private', 'a new page is not Private')
+          await chip.click()
+          await pg.getByRole('menuitem', { name: 'Shared with…' }).click()
+          await pg.locator('[data-share-person="family@lifeos.test"]').click()
+          await pg.getByRole('button', { name: 'Share', exact: true }).click()
+          await pg.waitForFunction(() => document.querySelector('[data-visibility-chip]')?.getAttribute('data-visibility') === 'Shared', null, { timeout: 10000 })
+          must((await pg.locator('[data-visibility-chip]').innerText()).includes('Shared with'), 'the chip does not say who')
+          must((await u.api('library.get', { note: seeded.page })).shared_with.length === 1, 'the page is not shared with one person')
+          await pg.locator('[data-visibility-chip]').click()
+          await pg.getByRole('menuitem', { name: 'Private' }).click()
+          await pg.waitForFunction(() => document.querySelector('[data-visibility-chip]')?.getAttribute('data-visibility') === 'Private', null, { timeout: 10000 })
+          must((await u.api('library.get', { note: seeded.page })).shared_with.length === 0, 'the sharing was not taken off')
+          await u.open(`/life/library?open=person:${seeded.person}`)
+          await pg.locator('[data-person-goal]').first().waitFor({ timeout: 15000 })
+          must((await pg.locator('[data-person-goal]').first().innerText()).includes('1 hand-off'), 'the goal line does not say what links them')
+          await pg.locator('[data-person-pages] [data-your-page]').first().waitFor({ timeout: 15000 })
+          must(await pg.locator('[data-person-pages] [data-new-page]').count() === 1, 'there is no + New page')
+          must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+          must(!errors.length, 'script errors: ' + errors.join(' | '))
+        })
+      } finally {
+        await u.ctx.close()
+      }
+    }
+  } finally {
+    bench(`frappe.set_user("Administrator")
+space = frappe.get_doc("Life Space", "${SPACE}")
+if ${seeded.added ? 'True' : 'False'}:
+    space.members = [m for m in space.members if m.user != "family@lifeos.test"]
+    space.save(ignore_permissions=True)
+for n in frappe.get_all("Life Note", filters={"title": ["like", "${T}%"]}, pluck="name"):
+    frappe.db.delete("DocShare", {"share_doctype": "Life Note", "share_name": n})
+    frappe.delete_doc("Life Note", n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Task", filters={"title": ["like", "${T}%"]}, pluck="name"):
+    frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)
+frappe.delete_doc("Life Person", "${seeded.person}", force=1, ignore_permissions=True)
+frappe.delete_doc("Life Goal", "${seeded.goal}", force=1, ignore_permissions=True)`)
   }
 }

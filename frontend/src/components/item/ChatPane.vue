@@ -44,7 +44,7 @@ import { long } from '@/lib/dates'
 import { openRef, refOfRoute } from '@/lib/pane'
 
 const props = defineProps({ name: String, type: String, tab: String })
-// the pane's tabs: Summary, Open items, Links
+// the pane's tabs: Summary, Open items, Related
 const on = (t) => !props.tab || props.tab === t
 const links = ref([])
 const emit = defineEmits(['meta', 'missing', 'changed', 'close'])
@@ -61,7 +61,7 @@ async function load() {
       archived: !!c.value.is_archived, canRestore: canRestore.value, sensitive: { doctype: 'Life Chat Log', name: c.value.name, on: !!c.value.is_sensitive },
       tabs: [{ value: 'summary', label: 'Summary' }, ...(c.value.transcript_md ? [{ value: 'transcript', label: 'Transcript' }] : []),
         { value: 'items', label: 'Open items', count: open, noun: 'open items' }, { value: 'made', label: 'Made from this', count: made.value.length, noun: 'records' },
-        { value: 'links', label: 'Links', count: links.value.length, noun: 'linked records' }] })
+        { value: 'links', label: 'Related', count: links.value.length, noun: 'related records' }] })
   } catch (e) {
     emit('missing')
   }

@@ -63,8 +63,8 @@ WRITE_TOOLS = [
 			"add_links": {"type": "array", "items": {"type": "string"}, "description": "Titles of pages or people to link under Links."}}, "required": ["page"]}},
 	{"name": "add_person", "description": "Add a person (with their email and company) when the owner asks; a person already there is reused. link_to is a page's name: the page lists them under People.",
 		"input_schema": {"type": "object", "properties": {"name": {"type": "string"}, "email": {"type": "string"}, "company": {"type": "string"}, "link_to": {"type": "string"}}, "required": ["name"]}},
-	{"name": "save_note", "description": "Save text you wrote, such as a summary the owner asked you to file, as a note under an area (and a part), by their names.",
-		"input_schema": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "area": {"type": "string"}, "part": {"type": "string"}}, "required": ["title", "body", "area"]}},
+	{"name": "save_page", "description": "Save text you wrote, such as a summary the owner asked you to file, as a page of theirs, filed under an area (and a part), a goal or a person, by their names. It is Private to them. save_note is the same.",
+		"input_schema": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "area": {"type": "string"}, "part": {"type": "string"}, "goal": {"type": "string"}, "person": {"type": "string"}}, "required": ["title", "body"]}},
 	{"name": "make_task", "description": "Make a task now, only when the owner asked for it. For a task you think of yourself, offer a button with suggest_actions instead.",
 		"input_schema": {"type": "object", "properties": {"title": {"type": "string"}, "area": {"type": "string"}, "part": {"type": "string"}, "due_date": {"type": "string", "description": "YYYY-MM-DD"}}, "required": ["title"]}},
 	{"name": "finish_task", "description": "Mark a task done, when the owner says it is done or finished. Give its reference (R3) or name. Never ask the owner to do it by hand.",
@@ -218,7 +218,7 @@ def run_tool(ctx, name, args):
 		fn = {"search": t_search, "get_record": t_get_record, "list_records": t_list, "counts": t_counts,
 			"cycle_state": t_cycle, "timeline": t_timeline, "catch_up": t_catch_up, "mail_search": t_mail_search, "mail_thread": t_mail_thread,
 			"mail_list_threads": t_mail_list_threads, "read_page": t_read_page, "digests_read": t_digests_read, "save_attachment": t_save_attachment, "create_page": t_create_page,
-			"update_page": t_update_page, "add_person": t_add_person, "save_note": t_save_note, "make_task": t_make_task, "finish_task": t_finish_task, "reopen_task": t_reopen_task, "merge_tasks": t_merge_tasks, "message": t_message, "send_message": t_send_message, "edit_message": t_edit_message, "add_event": t_add_event,
+			"update_page": t_update_page, "add_person": t_add_person, "save_note": t_save_note, "save_page": t_save_note, "make_task": t_make_task, "finish_task": t_finish_task, "reopen_task": t_reopen_task, "merge_tasks": t_merge_tasks, "message": t_message, "send_message": t_send_message, "edit_message": t_edit_message, "add_event": t_add_event,
 			"make_rule": t_make_rule, "hand_off": t_hand_off, "find_events": t_find_events, "add_note": t_add_note, "cancel_event": t_cancel_event}[name]
 	except KeyError:
 		return {"error": f"Unknown tool {name}."}
@@ -641,10 +641,10 @@ def t_add_person(ctx, name, email=None, company=None, link_to=None):
 	return _did(ctx, out, "person", "Life Person", out["person"])
 
 
-def t_save_note(ctx, title, body, area, part=None):
+def t_save_note(ctx, title, body, area=None, part=None, goal=None, person=None):
 	from lifeos.tools import notes
 
-	out = notes.save(title, body, area, part, space=ctx.space)
+	out = notes.save(title, body, area, part, space=ctx.space, goal=goal, person=person)
 	_from_chat(ctx, "Life Note", out["note"])
 	return _did(ctx, out, "note", "Life Note", out["note"])
 

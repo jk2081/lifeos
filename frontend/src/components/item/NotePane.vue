@@ -1,6 +1,7 @@
 <template>
   <template v-if="note">
     <template v-if="on('note')">
+      <PageVisibility v-if="note.collection !== 'Wiki'" :note="note" @changed="(r) => { note.visibility = r.visibility; note.shared_with = r.shared_with; recordChanged('note:' + note.name) }" />
       <NoteEditor :note="note" :readonly="!writable" @saved="(r) => $emit('changed', r)" />
       <div v-if="movable" class="flex flex-wrap gap-2"><Button size="sm" :icon-left="note.collection === 'Wiki' ? 'lucide-lock' : 'lucide-book-open'"
         :label="note.collection === 'Wiki' ? 'Keep in My notes' : 'Hand to the wiki'" data-move-collection @click="move" /></div>
@@ -16,7 +17,7 @@
         <EmptyState line="No changes yet." v-if="!history.length" /></Card></section>
     <section v-if="on('children') && note.children.length">
       <Card flush><Row v-for="c in note.children" :key="c.name" :pane="'note:' + c.name" :label="c.title"><div class="min-w-0 flex-1"><div class="break-words text-base-medium text-ink-gray-9">{{ c.title }}</div></div></Row></Card></section>
-    <Backlinks v-if="on('links')" tab doctype="Life Note" :name="note.name" :items="links" />
+    <Backlinks v-if="on('links')" tab doctype="Life Note" :name="note.name" :items="links" :hide="['sub-note']" />
   </template>
 </template>
 <script setup>
@@ -25,6 +26,7 @@ import { computed, onMounted, ref } from 'vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import NoteEditor from '@/components/NoteEditor.vue'
+import PageVisibility from '@/components/PageVisibility.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { Button } from 'frappe-ui'
 import { dateTime, short } from '@/lib/dates'
@@ -39,7 +41,7 @@ const props = defineProps({ name: String, type: String, tab: String })
 const emit = defineEmits(['meta', 'missing', 'changed', 'close'])
 const note = ref(null)
 const links = ref([])
-// the pane's tabs: Note, Notes under this one (only when there are any), Links
+// the pane's tabs: Note, Notes under this one (only when there are any), Related
 const on = (t) => !props.tab || props.tab === t
 const canRestore = computed(() => store.spaces.find((s) => s.name === note.value?.space)?.access === 'Write')
 const writable = computed(() => canRestore.value && !note.value?.is_archived)
@@ -62,17 +64,17 @@ async function move() {
 }
 onMounted(async () => {
   try {
-    const [n, l] = await Promise.all([itemData.library.get({ note: props.name }), loadBacklinks('Life Note', props.name)])
+    const [n, l] = await Promise.all([itemData.library.get({ note: props.name }), loadBacklinks('Life Note', props.name, ['sub-note'])])
     note.value = n
     links.value = l
     const wiki = n.collection === 'Wiki'
     if (wiki) history.value = (await itemData.wiki.changes({ space: n.space, note: n.name, page_length: 100 })).changes
-    emit('meta', { title: n.title, kind: wiki ? 'Wiki page' : 'Note', fullPage: `/library/${n.name}`, archived: !!n.is_archived, canRestore: canRestore.value, sensitive: { doctype: 'Life Note', name: n.name, on: !!n.is_sensitive },
+    emit('meta', { title: n.title, kind: wiki ? 'Wiki page' : 'Page', fullPage: `/library/${n.name}`, archived: !!n.is_archived, canRestore: canRestore.value, sensitive: { doctype: 'Life Note', name: n.name, on: !!n.is_sensitive },
       tabs: wiki
         ? [{ value: 'note', label: 'Page' }, { value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' },
-          { value: 'links', label: 'Links', count: l.length, noun: 'linked records' }, { value: 'history', label: 'History', count: history.value.length, noun: 'changes' }]
-        : [{ value: 'note', label: 'Note' }, ...(n.sources.length ? [{ value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' }] : []), ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
-          { value: 'links', label: 'Links', count: l.length, noun: 'linked records' }] })
+          { value: 'links', label: 'Related', count: l.length, noun: 'related records' }, { value: 'history', label: 'History', count: history.value.length, noun: 'changes' }]
+        : [{ value: 'note', label: 'Page' }, ...(n.sources.length ? [{ value: 'sources', label: 'Sources', count: n.sources.length, noun: 'sources' }] : []), ...(n.children.length ? [{ value: 'children', label: 'Notes under this one', count: n.children.length, noun: 'notes' }] : []),
+          { value: 'links', label: 'Related', count: l.length, noun: 'related records' }] })
   } catch (e) {
     emit('missing')
   }

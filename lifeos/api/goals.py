@@ -551,6 +551,35 @@ def get(goal: str):
 		"record_count": archive.goal_record_count(doc.name), "tabs": tab_counts_of(space, doc.name, inc)}
 
 
+@frappe.whitelist(methods=["GET"])
+def people(goal: str):
+	"""The goal's People tab (issue 173): the people and organisations linked to what is filed under it, most involved first, each with `line` ("1 meeting · 1 page ·
+	2 tasks") and `pinned`. A pinned person with nothing linked is listed too."""
+	from lifeos.library import goal_people
+
+	return goal_people.people_of(goal)
+
+
+@frappe.whitelist(methods=["POST"])
+def pin_person(goal: str, person: str):
+	"""Pin someone to the goal by hand (a Life Link of origin Owner, `what` pinned). Returns the goal's People."""
+	from lifeos.library import goal_people
+
+	if permissions.is_agent():
+		frappe.throw(_("Only a person pins someone to a goal."), frappe.PermissionError, title=_("People only"))
+	return goal_people.pin(goal, person)
+
+
+@frappe.whitelist(methods=["POST"])
+def unpin_person(goal: str, person: str):
+	"""Take a pin off. Returns the goal's People."""
+	from lifeos.library import goal_people
+
+	if permissions.is_agent():
+		frappe.throw(_("Only a person unpins someone."), frappe.PermissionError, title=_("People only"))
+	return goal_people.unpin(goal, person)
+
+
 def with_progress(rows):
 	"""Add `progress` to goal rows: a number goal's result against its target, a 12 Week Year goal's score, else the share
 	of its tasks done (readings.summary). Rows need name, horizon, cycle and the measure fields."""
@@ -562,6 +591,10 @@ def with_progress(rows):
 		score = r.get("score") if r.get("score") is not None else scores.get(r["name"])
 		r["progress"] = readings.summary({**r, "score": score if r.get("horizon") == "12 weeks" else None})
 	return rows
+
+
+# the kinds the goal page's own tabs show, so its Related tab leaves them out (Goal.vue) and its count does the same
+PAGE_OWN_KINDS = ("Task", "Note", "Inbox item")
 
 
 def tab_counts_of(space, goal, include_archived=0):
@@ -576,7 +609,9 @@ def tab_counts_of(space, goal, include_archived=0):
 		"notes": library.list(space=space, goal=goal, include_archived=inc, page_length=1, collection="all")["total"],
 		"captures": sources.list(space=space, goal=goal, include_archived=inc, page_length=1)["total"],
 		"chats": chats.list(space=space, goal=goal, include_archived=inc, page_length=1)["total"],
-		"links": len(links.backlinks("Life Goal", goal)),
+		"links": len([r for r in links.backlinks("Life Goal", goal) if r["kind"] not in PAGE_OWN_KINDS]),
+		"pages": len(library.pages_of("Life Goal", goal)),
+		"people": len(people(goal)),
 	}
 
 

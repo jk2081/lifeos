@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-person-pane>
-    <Card v-if="brief" data-person-brief><Md :text="brief" /></Card>
-    <Card v-else-if="loaded"><EmptyState line="No brief yet. The Brain writes one once there is enough about them." /></Card>
+    <BrainPage v-if="brief" doctype="Life Person" :name="name" data-person-brief />
+    <Card v-else-if="loaded" data-person-no-brief><EmptyState line="No brief yet. The Brain writes one once there is enough about them." /></Card>
     <section v-if="owe.owe_me.length || owe.i_owe.length" class="flex flex-col gap-3" data-person-owed>
       <div v-if="owe.owe_me.length" data-person-owe-me>
         <SectionHead :count="owe.owe_me.length">What they owe you</SectionHead>
@@ -20,10 +20,14 @@
         </Card>
       </div>
     </section>
-    <section v-if="details.length" data-person-details>
+    <section v-if="details.length || goals.length" data-person-details>
       <SectionHead>Details</SectionHead>
-      <Card><dl class="flex flex-col gap-1 text-base"><div v-for="x in details" :key="x[0]" class="flex gap-3"><dt class="w-24 flex-none text-sm text-ink-gray-6">{{ x[0] }}</dt><dd class="min-w-0 break-words text-ink-gray-9">{{ x[1] }}</dd></div></dl></Card>
+      <Card><dl class="flex flex-col gap-1 text-base"><div v-for="x in details" :key="x[0]" class="flex gap-3"><dt class="w-24 flex-none text-sm text-ink-gray-6">{{ x[0] }}</dt><dd class="min-w-0 break-words text-ink-gray-9">{{ x[1] }}</dd></div>
+        <div v-for="g in goals" :key="g.name" class="flex gap-3" data-person-goal><dt class="w-24 flex-none text-sm text-ink-gray-6">{{ g === goals[0] ? 'Goals' : '' }}</dt>
+          <dd class="min-w-0 break-words text-ink-gray-9"><Button class="!h-auto !px-0 !py-0 !text-base !text-ink-blue-8" variant="ghost" :label="g.title" :data-ref="'goal:' + g.name" @click="openRef('goal:' + g.name)" />
+            <span class="text-ink-gray-6"> · {{ g.line }}</span></dd></div></dl></Card>
     </section>
+    <PageList v-if="loaded" doctype="Life Person" :name="name" :space="space" heading="Your pages about them" about="them" data-person-pages />
     <section v-if="people.length" data-person-people>
       <SectionHead>{{ company ? 'People' : 'Related people' }}</SectionHead>
       <Card flush class="!px-4">
@@ -63,7 +67,10 @@ import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
 import SectionHead from '@/components/ui/SectionHead.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import Md from '@/components/Md.vue'
+import BrainPage from '@/components/BrainPage.vue'
+import PageList from '@/components/PageList.vue'
+import { Button } from 'frappe-ui'
+import { openRef } from '@/lib/pane'
 import { tryCall } from '@/lib/api'
 import { itemData } from '@/data/item'
 import { short } from '@/lib/dates'
@@ -77,6 +84,8 @@ const mentions = ref([])
 const total = ref(0)
 const company = ref(false)
 const details = ref([])
+const goals = ref([]) // worked out from what is linked to them (issue 173)
+const space = ref('')
 const loaded = ref(false)
 const owe = ref({ owe_me: [], i_owe: [] })
 onMounted(async () => {
@@ -89,6 +98,8 @@ onMounted(async () => {
   mentions.value = (res.mentioned || []).slice(0, 12)
   total.value = res.mentioned_total || 0
   details.value = [['Role', res.role], ['Email', res.email], ['Phone', res.phone], ['Works at', res.organisation?.title || res.organisation?.full_name], ['Also called', (res.aliases || []).join(', ')]].filter((x) => x[1])
+  goals.value = res.goals || []
+  space.value = res.space
   loaded.value = true
   owe.value = (await tryCall(() => itemData.tasks.person_owed({ person: props.name }))) || owe.value
   emit('meta', { title: res.title, kind: company.value ? 'Company' : 'Person', sub: [res.role, res.path].filter(Boolean).join(' · '), fullPage: `/library/pages/Life Person/${props.name}` })

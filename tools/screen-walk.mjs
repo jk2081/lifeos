@@ -14,7 +14,7 @@ const PLACES = {
   Today: { tabs: ['day', 'week', 'month', 'year'] },
   Brain: { tabs: ['needs-you', 'activity', 'sources'], pages: ['outbox'] },
   Goals: { tabs: ['by-area', 'tasks', 'no-goal'], pages: ['someday'] },
-  Library: { tabs: ['all', 'notes', 'documents', 'people', 'chats'], pages: ['timeline', 'archive'] },
+  Library: { tabs: ['all', 'pages', 'people', 'documents', 'chats'], pages: ['timeline', 'archive'] },
 }
 
 export async function walkScreens(page, { width, settle = () => page.waitForTimeout(500) }) {

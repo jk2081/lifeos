@@ -650,9 +650,11 @@ class TestAskTools(GmailCase):
 
 		page = pages.create("Ambaji Food Products", "Career", kind="Client", body="# Ambaji\n", space=PRIVATE)
 		upd = pages.update(page["page"], add_links=["SAP B1 Blueprint"], space=PRIVATE)
-		self.assertIn("[[SAP B1 Blueprint]]", frappe.db.get_value("Life Note", page["page"], "content_md"))
+		from lifeos.api import wiki
+
+		self.assertIn("[[SAP B1 Blueprint]]", wiki.get_page(page["page"])["content_md"])  # the page lives on its subject (issue 172); get_page reads it
 		actions.undo(upd["action"])
-		self.assertEqual(frappe.db.get_value("Life Note", page["page"], "content_md"), "# Ambaji\n")
+		self.assertEqual(wiki.get_page(page["page"])["content_md"], "# Ambaji\n")
 		note = notes.save("Email, 1 to 15 Nov", "A summary.", "Career", part="Tea", space=PRIVATE)
 		self.assertEqual(frappe.db.get_value("Life Note", note["note"], ["collection", "area"]), ("My notes", self.tea))
 		actions.undo(note["action"])
