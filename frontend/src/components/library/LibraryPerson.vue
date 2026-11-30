@@ -16,7 +16,7 @@
             <Row as="li" bare v-for="m in person.mentioned" :key="m.ref" :pane="m.ref" :label="m.title" class="!mx-0 !px-0" data-mention :data-ref="m.ref" :data-kind="m.kind">
               <div class="flex w-full min-w-0 items-baseline gap-3 px-4 py-2.5">
                 <Badge class="flex-none" size="sm" :label="m.kind" />
-                <span class="min-w-0 flex-1 break-words text-base text-ink-gray-9" data-mention-title>{{ m.title }}<span v-if="m.how" class="text-sm text-ink-gray-6"> · {{ m.how }}</span></span>
+                <span class="min-w-0 flex-1 break-words text-base text-ink-gray-9" data-mention-title>{{ m.title }}<span v-if="m.how" class="text-sm text-ink-gray-6"> · {{ m.how === 'copied' ? 'FYI' : m.how }}</span></span>
                 <span class="flex-none whitespace-nowrap text-sm text-ink-gray-6" data-mention-date>{{ short(m.date) }}</span>
               </div>
             </Row>

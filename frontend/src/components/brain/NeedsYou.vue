@@ -60,7 +60,8 @@
           <div v-if="r.blocked" class="mt-0.5 text-sm text-ink-amber-3" data-row-blocked>Needs a “Done when” before it can be kept. Use Change to add one.</div>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2 max-md:w-full">
-          <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-gray-6" data-best-guess>
+          <div v-if="r.kind === 'Route'" class="text-sm text-ink-gray-9" data-route-question><span class="text-base-medium">Who needs to act?</span> <span class="text-ink-gray-6">{{ r.payload.who ? `${r.payload.who}: ` : '' }}{{ r.payload.what }}</span></div>
+          <div v-else class="flex flex-wrap items-center gap-1.5 text-sm text-ink-gray-6" data-best-guess>
             <span>Best guess:</span>
             <Badge :theme="r.kind === 'Task' ? 'blue' : 'gray'" :label="r.kind_label" data-row-kind />
             <template v-if="r.alt_area">
@@ -74,7 +75,10 @@
           <div v-if="writable" class="flex flex-wrap items-center gap-2" data-row-actions>
             <!-- issue 164: a request the Brain could not sort: the owner's answer makes the task or the link, and teaches the skill -->
             <template v-if="r.kind === 'Route'">
-              <Button v-for="a in ROUTE_ANSWERS" :key="a.to" :label="a.label" :disabled="busy.has(r.proposal)" :data-route-answer="a.to" @click="answerRoute(r, a)" />
+              <div v-for="a in ROUTE_ANSWERS" :key="a.to" class="flex flex-col items-center gap-0.5">
+                <Button :label="a.label" :disabled="busy.has(r.proposal)" :data-route-answer="a.to" @click="answerRoute(r, a)" />
+                <span v-if="r.payload.route === a.to" class="text-xs text-ink-gray-6" data-route-suggested>suggested</span>
+              </div>
             </template>
             <Button label="Change" icon-right="lucide-chevron-down" :disabled="busy.has(r.proposal)" :aria-expanded="changing === r.proposal" data-change @click="changing = changing === r.proposal ? null : r.proposal" />
           </div>
@@ -192,7 +196,7 @@ const contradictions = computed(() => data.value?.contradictions || [])
 // a proposal that takes an area and has none cannot be kept as it is: it sits under Unfiled until you choose one
 const unfiled = computed(() => rows.value.filter((r) => r.unfiled))
 const asked = computed(() => rows.value.filter((r) => !r.unfiled))
-const filable = computed(() => asked.value.filter((r) => !r.alt_area && !r.blocked))
+const filable = computed(() => asked.value.filter((r) => !r.alt_area && !r.blocked && r.kind !== 'Route'))  // "Who needs to act?" has no Accept
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const dot = (area) => dotClass((lookups.areas || []).find((a) => a.name === area))
 
@@ -218,7 +222,7 @@ async function decide(r, decision, area) {
   }
   await load()
 }
-const ROUTE_ANSWERS = [{ to: 'for', label: 'For me', done: 'On your plate' }, { to: 'copied', label: 'Copied on', done: 'Kept as copied on' }, { to: 'waiting', label: 'Waiting on them', done: 'Waiting on them' }]
+const ROUTE_ANSWERS = [{ to: 'for', label: 'Me', done: 'For me' }, { to: 'waiting', label: 'Them', done: 'Waiting' }, { to: 'copied', label: 'No one', done: 'Not doing' }]
 async function answerRoute(r, a) {
   if (busy.has(r.proposal)) return
   busy.add(r.proposal)

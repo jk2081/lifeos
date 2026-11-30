@@ -26,12 +26,12 @@ archive.run_daily()`)
 
 for (const width of WIDTHS) {
   const { count, overflow, pane, pg, phone, s, settle, tag } = await uxKit(width)
-  await check('REVIEW.2', `${width} px: an inbox item's pane and full review page are tabbed: Summary first, then the original, Decisions and What came of it`, async () => {
+  await check('REVIEW.2', `${width} px: an inbox item's pane and full review page are tabbed: Summary first, then the original, Decisions and Result`, async () => {
     await s.open('/life/brain/queue?open=inbox:' + ux.inbox)
     const bar = pg.locator('[data-pane-tabs]')
     await bar.waitFor({ timeout: 10000 })
     const names = (await bar.locator('[role="tab"]').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim())
-    must(names.length === 4 && names[0] === 'Summary' && names[2] === 'Decisions' && names[3] === 'What came of it', 'the tabs are ' + JSON.stringify(names))
+    must(names.length === 4 && names[0] === 'Summary' && names[2] === 'Decisions' && names[3] === 'Result', 'the tabs are ' + JSON.stringify(names))
     must((await bar.getAttribute('data-tab-current')) === 'summary', `it opened on ${await bar.getAttribute('data-tab-current')}`)
     await bar.locator('[data-tab="decisions"]').click()
     await settle()
@@ -815,7 +815,7 @@ t = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${tag
 frappe.db.set_value("Life Task", t.name, "creation", add_days(now_datetime(), -${days}), update_modified=False)
 print(t.name)`).split('\n').pop()
   try {
-    await check('REVIEW.24', `${width} px: Waiting on others lists each waiting task, starred first, with who, when asked and check-by; Still waiting moves check-by on 7 days, Got it marks it Done, Drop sets it Dropped`, async () => {
+    await check('REVIEW.24', `${width} px: I'm waiting on lists each waiting task, starred first, with who, when asked and check-by; Still waiting moves check-by on 7 days, Got it marks it Done, Drop sets it Dropped`, async () => {
       const ravi1 = mk('Ravi I118W', 'old photos', 12)
       const ravi2 = mk('Ravi I118W', 'newer sheet', 3)
       const meera = mk('Meera I118W', 'fee form', 8)
@@ -844,7 +844,7 @@ print(t.name)`).split('\n').pop()
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
 
-    await check('REVIEW.30', `${width} px: Copied on this week groups the week's copied lines by organisation, newest first with a count, shows 3 groups then "N more · show", and Make a task makes a To do task with the email as its source`, async () => {
+    await check('REVIEW.30', `${width} px: FYI this week groups the week's copied lines by organisation, newest first with a count, shows 3 groups then "N more · show", and Make a task makes a To do task with the email as its source`, async () => {
       const out = JSON.parse(bench(`import json
 mk = lambda **v: frappe.get_doc({"space": "${SPACE}", **v}).insert(ignore_permissions=True)
 item = mk(doctype="Life Inbox Item", title="I164C mail ${width} ${stamp}", source_type="Email", status="Done", raw_text="x", received_on=frappe.utils.now_datetime(), source_url="https://mail.google.com/mail/u/0/#inbox/164c")
@@ -860,6 +860,7 @@ print(json.dumps({"item": item.name, "people": names}))`).split('\n').pop())
         await s.open('/life/today/week?view=review&tab=tasks')
         const sec = pg.locator('[data-copied-on]')
         await sec.locator('[data-copied-group]').first().waitFor({ timeout: 15000 })
+        must((await sec.innerText()).includes('FYI') && !(await sec.innerText()).includes('Copied on'), 'the step does not read FYI')
         must((await sec.locator('[data-copied-group]').count()) === 3, 'the step does not show 3 groups first')
         must((await sec.locator('[data-copied-more]').count()) === 1, 'there is no "N more · show"')
         const first = sec.locator('[data-copied-group]').first()

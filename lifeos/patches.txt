@@ -7,3 +7,4 @@ lifeos.patches.simple_task_card
 lifeos.patches.chat_made_sources
 lifeos.patches.join_by_domain
 lifeos.patches.notes_into_pages
+lifeos.patches.reguess_routes

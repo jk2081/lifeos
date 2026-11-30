@@ -29,7 +29,7 @@ export async function nudge(task, channel) {
 }
 
 export async function nudgeDecide(task, to) {
-  const out = await tryCall(() => itemData.tasks.nudge_decide({ task, to }), { week: 'Waiting a week more.', plate: 'Back on your plate.', drop: 'Dropped.' }[to])
+  const out = await tryCall(() => itemData.tasks.nudge_decide({ task, to }), { week: 'Waiting a week more.', plate: 'Back on your plate.', drop: 'Not doing.' }[to])
   if (out) recordChanged()
   return out
 }

@@ -102,7 +102,7 @@ const editOpen = ref(false)
 const editing = ref(null)
 const draft = ref({})
 
-const shown = computed(() => (props.only === 'pending' ? props.item.proposals.filter((p) => p.status === 'Pending') : props.item.proposals))
+const shown = computed(() => (props.only === 'pending' ? props.item.proposals.filter((p) => p.status === 'Pending' && p.kind !== 'Route') : props.item.proposals.filter((p) => p.kind !== 'Route')))  // "Who needs to act?" is answered on Needs you, never accepted blind
 const ctx = computed(() => props.item?.context || { areas: [], goals: [], people: [], habits: [] })
 const pct = (c) => Math.round((c || 0) * 100)
 const areaOptions = computed(() => areaOptionsOf(ctx.value.areas))

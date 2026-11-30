@@ -49,7 +49,7 @@ async function go({ close }) {
     task: props.task || undefined, space: props.space || store.space }))
   busy.value = false
   if (!out) return
-  toast.success(out.sent ? `Sent to ${out.who}. Waiting on them.` : out.how === 'draft' ? `Drafted for ${out.who}. Nothing is sent yet.` : `Waiting on ${out.who}. Nothing was sent.`)
+  toast.success(out.sent ? `Sent to ${out.who}. Waiting.` : out.how === 'draft' ? `Drafted for ${out.who}. Nothing is sent yet.` : `Waiting on ${out.who}. Nothing was sent.`)
   close()
   recordChanged('task:' + out.task)
   emit('done', out)

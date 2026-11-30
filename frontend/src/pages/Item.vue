@@ -80,7 +80,7 @@ const source = computed(() => {
 })
 
 const writable = computed(() => store.spaces.find((s) => s.name === item.value?.space)?.access === 'Write' && !item.value?.is_archived)
-const pending = computed(() => item.value.proposals.filter((p) => p.status === 'Pending'))
+const pending = computed(() => item.value.proposals.filter((p) => p.status === 'Pending' && p.kind !== 'Route'))
 const tabs = computed(() => itemTabs(item.value))
 const ptab = useUrlTab('tab', tabs)
 
@@ -96,7 +96,7 @@ async function load() {
 // after a decision on a card: what came of it, the related records and the status come again; the cards keep their state
 async function refresh() {
   const fresh = await tryCall(fetchItem)
-  if (fresh) Object.assign(item.value, { came_of_it: fresh.came_of_it, related: fresh.related, status: fresh.status })
+  if (fresh) Object.assign(item.value, { came_of_it: fresh.came_of_it, answers: fresh.answers, related: fresh.related, status: fresh.status })
   reloadKey.value++
 }
 const decideAll = (decision) => decideAllOf(item.value, decision, load)

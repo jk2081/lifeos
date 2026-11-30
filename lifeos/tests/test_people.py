@@ -82,7 +82,7 @@ class TestPeople(LifeTestCase):
 		dates = [m["date"] for m in page["mentioned"]]
 		self.assertEqual(dates, sorted(dates, reverse=True))
 		how = {m["name"]: m["how"] for m in page["mentioned"]}
-		self.assertEqual((how[task], how[delegated]), ("Waiting on them", "Waiting on them"))
+		self.assertEqual((how[task], how[delegated]), ("Waiting", "Waiting"))
 		self.assertEqual(page["mentioned_total"], 4)
 		self.assertEqual(page["aliases"], ["Ashu"])
 

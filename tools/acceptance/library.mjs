@@ -1096,7 +1096,7 @@ print(json.dumps(out))`).split('\n').pop()))
       must(refs.length === 3 && refs.includes('note:' + ids.new) && refs.includes('note:' + ids.old) && refs.includes('task:' + ids.task), 'Mentioned in is ' + refs.join())
       must(refs[refs.length - 1] === 'note:' + ids.old, 'the oldest note is not last: ' + refs.join())
       const t = await pg.locator(`[data-mention][data-ref="task:${ids.task}"]`).innerText()
-      must(t.includes('Waiting on them'), 'the task does not say it is waiting on them: ' + t)
+      must(t.includes('Waiting'), 'the task does not say it is waiting: ' + t)
       await pg.locator(`[data-mention][data-ref="note:${ids.new}"] button`).click()
       await pg.locator('[data-pane-title]').waitFor({ timeout: 8000 })
       must(new URL(pg.url()).searchParams.get('open') === 'note:' + ids.new, 'the note did not open in the pane')
@@ -1774,7 +1774,7 @@ frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${w
       must(b === `Person · ${org} · Supplier`, `the person reads "${b}"`)
       must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
     })
-    await check('LIBRARY.61', `${width} px: a person's Mentions show the lines they were copied on, marked "copied"`, async () => {
+    await check('LIBRARY.61', `${width} px: a person's Mentions show the lines they were copied on, marked "FYI"`, async () => {
       bench(`if not frappe.db.exists("Life Person", {"space": "${SPACE}", "full_name": "${who}"}):
     frappe.get_doc({"doctype": "Life Person", "space": "${SPACE}", "full_name": "${who}", "kind": "Person"}).insert(ignore_permissions=True)`)
       const out = bench(`item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "I164L mail ${width} ${stamp}", "source_type": "Email", "status": "Done", "raw_text": "x", "received_on": frappe.utils.now_datetime()}).insert(ignore_permissions=True)
@@ -1785,7 +1785,7 @@ print(frappe.db.get_value("Life Person", {"space": "${SPACE}", "full_name": "${w
         await pg.locator('[data-library-person][data-loaded="1"]').waitFor({ timeout: 10000 })
         const m = pg.locator('[data-mention]', { hasText: 'I164L asks Reshma for the invoice' })
         await m.waitFor({ timeout: 10000 })
-        must((await m.locator('[data-mention-title]').innerText()).includes('copied'), 'the line is not marked copied: ' + await m.innerText())
+        must((await m.locator('[data-mention-title]').innerText()).includes('FYI'), 'the line is not marked FYI: ' + await m.innerText())
         must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
       } finally {
         bench(`frappe.set_user("Administrator")

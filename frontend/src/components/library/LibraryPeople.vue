@@ -18,7 +18,7 @@
           </div>
         </div>
         <div class="min-w-0 truncate pl-11 text-sm text-ink-gray-7 md:pl-0 md:text-base" data-people-area-name>{{ r.area_name }}</div>
-        <div class="pl-11 text-sm text-ink-gray-6 md:pl-0 md:text-base md:tabular-nums" data-people-waiting :title="'Waiting on them'"><span class="md:hidden">Waiting on them: </span>{{ r.waiting || '' }}</div>
+        <div class="pl-11 text-sm text-ink-gray-6 md:pl-0 md:text-base md:tabular-nums" data-people-waiting :title="'Waiting'"><span class="md:hidden">Waiting: </span>{{ r.waiting || '' }}</div>
         <div class="pl-11 text-sm text-ink-gray-6 md:pl-0 md:text-base md:tabular-nums" data-people-month :title="'Mentions this month'"><span class="md:hidden">This month: </span>{{ r.mentions_month || '' }}</div>
         <div class="min-w-0 truncate pl-11 text-sm text-ink-gray-6 md:pl-0" data-people-last>
           <template v-if="r.last">{{ short(r.last.date) }} · {{ r.last.title }}</template><template v-else>Not mentioned yet</template>

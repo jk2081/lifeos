@@ -57,7 +57,7 @@ def _ref(doctype, name):
 def came_of_it(doc):
 	"""The records made from this item: those of accepted proposals, then any other record that names it as its source."""
 	out, seen = [], set()
-	for p in frappe.get_all("Life Proposal", filters={"inbox_item": doc.name, "status": "Accepted", "created_name": ("is", "set")},
+	for p in frappe.get_all("Life Proposal", filters={"inbox_item": doc.name, "status": "Accepted", "kind": ("!=", "Route"), "created_name": ("is", "set")},
 			fields=["kind", "preview", "created_doctype", "created_name"], order_by="sort_order asc, creation asc", limit=LIMIT):
 		key = (p.created_doctype, p.created_name)
 		if key in seen or not _readable(*key, doc.space):

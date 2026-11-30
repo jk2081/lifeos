@@ -24,7 +24,7 @@
       <section class="flex flex-col gap-2" data-waiting-on-others>
         <div>
           <div class="text-xs uppercase tracking-wide text-ink-gray-6">Step 1 · Waiting</div>
-          <SectionHead>Waiting on others<template v-if="w"> · <span class="tabular-nums" data-waiting-total>{{ w.total }}</span></template></SectionHead>
+          <SectionHead>I'm waiting on<template v-if="w"> · <span class="tabular-nums" data-waiting-total>{{ w.total }}</span></template></SectionHead>
           <p class="-mt-1 text-sm text-ink-gray-6">One tap each. Nudge drafts a message for you to send.</p>
         </div>
         <Card v-if="w && w.rows.length" flush>
@@ -60,8 +60,8 @@
       <!-- issue 164: what you were copied on this week: no task unless you make one -->
       <section class="flex flex-col gap-2" data-copied-on>
         <div>
-          <div class="text-xs uppercase tracking-wide text-ink-gray-6">Step 2 · Copied on</div>
-          <SectionHead>Copied on this week<template v-if="c"> · <span class="tabular-nums" data-copied-total>{{ c.total }}</span></template></SectionHead>
+          <div class="text-xs uppercase tracking-wide text-ink-gray-6">Step 2 · FYI</div>
+          <SectionHead>FYI this week<template v-if="c"> · <span class="tabular-nums" data-copied-total>{{ c.total }}</span></template></SectionHead>
           <p class="-mt-1 text-sm text-ink-gray-6">Not yours. Skim, and make anything that matters a task.</p>
         </div>
         <Card v-if="c && c.groups.length" flush>

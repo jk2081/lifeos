@@ -47,9 +47,15 @@
     </div>
 
     <div v-else-if="tab === 'came'" class="flex flex-col gap-4">
+      <Card v-if="item.answers?.length" flush data-item-answers>
+        <Row v-for="a in item.answers" :key="a.proposal" bare class="flex flex-wrap items-center justify-between gap-2 px-4 py-3" data-item-answer>
+          <span class="min-w-0 break-words text-base text-ink-gray-9">{{ a.text }}</span>
+          <Button v-if="writable" size="sm" label="Undo" :loading="undoing === a.proposal" data-undo-answer @click="undo(a)" />
+        </Row>
+      </Card>
       <Card flush>
         <RecordRow v-for="m in item.came_of_it" :key="m.doctype + m.name" :record="m" data-came-of-it />
-        <EmptyState line="Nothing yet. Tasks, notes, dates and events made from it are listed here." v-if="!item.came_of_it.length" />
+        <EmptyState line="Nothing yet. Tasks, notes, dates and events made from it are listed here." v-if="!item.came_of_it.length && !item.answers?.length" />
       </Card>
       <template v-for="g in relatedGroups" :key="g.key">
         <div v-if="g.rows.length" class="flex flex-col gap-1" :data-related="g.key">
@@ -62,9 +68,9 @@
   </div>
 </template>
 <script setup>
-// What one inbox item holds, one tab at a time (issue 118): Summary, the original, Decisions, What came of it. The pane and the page both show it.
+// What one inbox item holds, one tab at a time (issue 118): Summary, the original, Decisions, Result. The pane and the page both show it.
 import { computed, ref } from 'vue'
-import { Alert, Button } from 'frappe-ui'
+import { Alert, Button, toast } from 'frappe-ui'
 import Backlinks from '@/components/Backlinks.vue'
 import Card from '@/components/ui/Card.vue'
 import Row from '@/components/ui/Row.vue'
@@ -76,7 +82,8 @@ import FileView from '@/components/item/FileView.vue'
 import ProposalCards from '@/components/item/ProposalCards.vue'
 import RecordRow from '@/components/item/RecordRow.vue'
 import SummaryView from '@/components/item/SummaryView.vue'
-import { db } from '@/lib/api'
+import { db, errorText } from '@/lib/api'
+import { brainData } from '@/data/brain'
 import { originalKey } from '@/lib/itemTabs'
 import { openRoute } from '@/lib/pane'
 import { safeUrl } from '@/lib/editor/livePreview'
@@ -89,6 +96,19 @@ const emptyDecisions = computed(() => (props.item.status === 'New' || props.item
 const safeLink = computed(() => (/^https?:/i.test(props.item.source_url || '') ? safeUrl(props.item.source_url) : ''))
 const relatedGroups = computed(() => [{ key: 'pages', label: 'Wiki pages and notes', rows: props.item.related?.pages || [] },
   { key: 'chats', label: 'Chat logs', rows: props.item.related?.chats || [] }, { key: 'meetings', label: 'Meetings', rows: props.item.related?.meetings || [] }])
+const undoing = ref('')
+async function undo(a) {
+  undoing.value = a.proposal
+  try {
+    await brainData.brain.undo_route({ proposal: a.proposal })
+    toast.success('Undone. The question is back on Needs you.')
+    emit('decided')
+  } catch (e) {
+    toast.error(errorText(e))
+  } finally {
+    undoing.value = ''
+  }
+}
 const saveTranscript = (text) => db.set('Life Inbox Item', props.item.name, { transcript_md: text })
 const openLink = () => window.open(safeLink.value, '_blank', 'noopener,noreferrer')
 </script>

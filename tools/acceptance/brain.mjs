@@ -377,7 +377,7 @@ for (const width of WIDTHS) {
     const inputText = await pg.locator('[data-review-inputs]').innerText()
     must(inputText.includes('Standard sales deck.txt') && inputText.includes('Brand guidelines.txt'), 'the inputs are not named')
     must(!(await pg.locator('[data-file-view] a', { hasText: 'Standard sales deck.txt' }).count()), 'an input is listed as an output')
-    await s.open(`/life/brain/review/${item.name}?tab=came`) // issue 118: what was filed with it is under What came of it
+    await s.open(`/life/brain/review/${item.name}?tab=came`) // issue 118: what was filed with it is under Result
     must(await pg.locator('[data-related]').count() >= 1, 'the wiki page and chat log filed with it are not shown')
     await s.open(`/life/brain/review/${item.name}?tab=summary`)
     must((await pg.locator('body').innerText()).includes('An owner-first deck'), 'the summary is not shown')
@@ -408,7 +408,7 @@ for (const width of WIDTHS) {
   runAgent()
   const first = (await s.api('inbox.get', { item: id })).proposals[0]
   await s.api('review.decide', { proposal: first.name, decision: 'accept' })
-  // issue 118: the page has tabs (Summary, File, Decisions, What came of it), one at a time, in the URL as tab=
+  // issue 118: the page has tabs (Summary, File, Decisions, Result), one at a time, in the URL as tab=
   const openTab = async (tab) => { await s.open(`/life/item/${id}?tab=${tab}`); await pg.locator(`[data-item-tab="${tab}"]`).waitFor({ timeout: 10000 }) }
   const settle = () => pg.waitForTimeout(700)
 
@@ -426,13 +426,13 @@ for (const width of WIDTHS) {
     must(!(await pg.locator('[data-proposal="Accepted"]').count()), 'an accepted proposal is still under Decisions')
     await openTab('came')
     const rows = pg.locator('[data-came-of-it]')
-    must(await rows.count() === 1, `What came of it shows ${await rows.count()} records`)
+    must(await rows.count() === 1, `Result shows ${await rows.count()} records`)
     const row = await rows.first().innerText()
     must(row.includes(first.preview) && row.includes('Task') && row.includes('Open'), 'the accepted task is not shown with its state: ' + row)
     must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
   })
 
-  await check('BRAIN.16', `${width} px: accepting a proposal on the item page moves it to What came of it without a reload`, async () => {
+  await check('BRAIN.16', `${width} px: accepting a proposal on the item page moves it to Result without a reload`, async () => {
     await openTab('decisions')
     await pg.evaluate(() => { window.__i10 = 1 })
     const card = pg.locator('[data-proposal="Pending"]').first()
@@ -441,10 +441,10 @@ for (const width of WIDTHS) {
     await settle()
     must(await pg.evaluate(() => window.__i10 === 1), 'the page reloaded')
     must(await pg.locator('[data-proposal="Pending"]').count() === 1, 'the accepted proposal is still waiting')
-    await pg.locator('[data-item-tabs] [role="tab"]', { hasText: 'What came of it' }).click() // a tab click, not a reload
+    await pg.locator('[data-item-tabs] [role="tab"]', { hasText: 'Result' }).click() // a tab click, not a reload
     await pg.locator('[data-item-tab="came"]').waitFor({ timeout: 10000 })
     const rows = await pg.locator('[data-came-of-it]').allInnerTexts()
-    must(rows.length === 2 && rows.some((r) => r.includes(preview)), `What came of it does not list "${preview}": ${rows.join(' | ')}`)
+    must(rows.length === 2 && rows.some((r) => r.includes(preview)), `Result does not list "${preview}": ${rows.join(' | ')}`)
     must(await pg.evaluate(() => window.__i10 === 1), 'the page reloaded')
   })
 
@@ -1711,12 +1711,12 @@ print(json.dumps({"item": item.name}))`).split('\n').pop())
       await pg.waitForURL((u) => u.pathname === `/life/item/${b.item}`, { timeout: 10000 })
       must(!errors.length, 'script errors: ' + errors.slice(0, 3).join(' | '))
     })
-    await check('BRAIN.70', `${width} px: the pane's tabs are Summary, Emails 9, Decisions 0 and What came of it 0; it opens on Summary; ptab=emails opens Emails; the page has the same tabs`, async () => {
+    await check('BRAIN.70', `${width} px: the pane's tabs are Summary, Emails 9, Decisions 0 and Result 0; it opens on Summary; ptab=emails opens Emails; the page has the same tabs`, async () => {
       await s.open(`/life/brain/activity?source=Email%20Digest&open=inbox:${a.item}`)
       const tabs = pg.locator('[data-pane-tabs]')
       await tabs.waitFor({ timeout: 10000 })
       const names = (await tabs.locator('[role="tab"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
-      must(JSON.stringify(names) === JSON.stringify(['Summary', 'Emails 9', 'Decisions 0', 'What came of it 0']), 'the tabs are ' + JSON.stringify(names))
+      must(JSON.stringify(names) === JSON.stringify(['Summary', 'Emails 9', 'Decisions 0', 'Result 0']), 'the tabs are ' + JSON.stringify(names))
       must((await tabs.getAttribute('data-tab-current')) === 'summary', 'it did not open on Summary')
       await s.open(`/life/brain/activity?source=Email%20Digest&open=inbox:${a.item}&ptab=emails`)
       await pg.locator('[data-pane-tabs]').waitFor({ timeout: 10000 })
@@ -1741,7 +1741,7 @@ print(json.dumps({"item": item.name}))`).split('\n').pop())
       await pg.getByRole('menuitem', { name: 'Your plate' }).click()
       await pg.waitForFunction(() => document.querySelectorAll('[data-pane] [data-summary-line-row="act"]')[2]?.querySelector('[data-line-became]')?.getAttribute('data-became') === 'task', null, { timeout: 10000 })
       const came = (await pane.locator('[data-pane-tabs] [role="tab"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
-      must(came[3] === 'What came of it 3', 'the tasks of the lines are not under What came of it: ' + came[3])
+      must(came[3] === 'Result 3', 'the tasks of the lines are not under Result: ' + came[3])
       const task = JSON.parse(bench(`import json
 print(json.dumps(frappe.get_all("Life Task", filters={"inbox_item": "${b.item}", "title": ["like", "Ravi Singh%"]}, fields=["status", "waiting_on"])))`).split('\n').pop())
       must(task[0].status === 'Open', 'the task did not move to the plate: ' + JSON.stringify(task))
@@ -1972,6 +1972,66 @@ print(json.dumps({"tasks": [[x.status, x.waiting_on, x.handed_off_how, str(x.che
 frappe.db.delete("Life Agent Action", {"space": "${SPACE}", "agent": "lifeos-chat"})
 for n in frappe.get_all("Life Person", filters={"full_name": ["like", "%I130"]}, pluck="name"): frappe.delete_doc("Life Person", n, force=1, ignore_permissions=True)
 for n in frappe.get_all("Life Mail Account", filters={"space": "${SPACE}", "user": "owner@lifeos.test"}, pluck="name"): frappe.delete_doc("Life Mail Account", n, force=1, ignore_permissions=True)`)
+    await s.ctx.close()
+  }
+}
+
+// Issue 179: "Who needs to act?" has Me, Them and No one, the Brain's suggestion marked but not chosen, and no Accept; the answer reads in plain words under Result, with Undo.
+for (const width of WIDTHS) {
+  const s = await session('owner@lifeos.test', width)
+  const pg = s.page
+  const phone = width < 800
+  const errors = []
+  pg.on('pageerror', (e) => errors.push(String(e).slice(0, 160)))
+  const who = `Sarwan I179 ${width}`
+  let made
+  try {
+    made = JSON.parse(bench(`import json
+from lifeos.brain import asks
+item = frappe.get_doc({"doctype": "Life Inbox Item", "space": "${SPACE}", "title": "I179 mail ${width} ${stamp}", "source_type": "Email", "status": "Done", "raw_text": "x", "sender": "${who} <s179@x.example>", "received_on": "2019-01-01 08:00:00"}).insert(ignore_permissions=True)
+task = frappe.get_doc({"doctype": "Life Task", "space": "${SPACE}", "title": "${who}: confirm the estimate", "status": "Waiting", "waiting_on": "${who}", "inbox_item": item.name, "check_by": frappe.utils.today()}).insert(ignore_permissions=True)
+asks.resort("${SPACE}")
+q = frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route"}, pluck="name")[0]
+print(json.dumps({"item": item.name, "task": task.name, "proposal": q}))`).split('\n').pop())
+    await check('BRAIN.82', `${width} px: Needs you asks "Who needs to act?" with Me, Them and No one, the suggestion marked and not chosen, and no Accept`, async () => {
+      await s.open('/life/brain')
+      const row = pg.locator(`[data-needs-row][data-proposal="${made.proposal}"]`)
+      await row.waitFor({ timeout: 15000 })
+      const text = await row.innerText()
+      must(text.includes('Who needs to act?'), 'the question is not asked: ' + text)
+      for (const a of ['for', 'waiting', 'copied']) must(await row.locator(`[data-route-answer="${a}"]`).count() === 1, `no ${a} answer`)
+      must((await row.locator('[data-route-answer="for"]').innerText()).trim() === 'Me' && (await row.locator('[data-route-answer="waiting"]').innerText()).trim() === 'Them' && (await row.locator('[data-route-answer="copied"]').innerText()).trim() === 'No one', 'the answers are not Me, Them and No one')
+      must(await row.locator('[data-route-suggested]').count() === 1 && /suggested/.test(text), 'the guess is not marked suggested')
+      must(await row.getByRole('button', { name: /^Accept/ }).count() === 0, 'the question has an Accept')
+      must(await pg.getByRole('button', { name: /Accept all|file all/i }).count() === 0 || !(await pg.locator('[data-file-all]').innerText().catch(() => '')).includes(made.proposal), 'file all would take the question')
+      for (const old of ['Copied on', 'Waiting on them', 'For you?']) must(!text.includes(old), `still says ${old}`)
+      must(!(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'the page scrolls sideways')
+      must(!errors.length, 'script errors: ' + errors.join(' | '))
+    })
+    await check('BRAIN.83', `${width} px: a capture's Result reads "You answered: No one → Not doing" with Undo and no "Route"; Undo puts the task back and reopens the question`, async () => {
+      await s.open('/life/brain')
+      const row = pg.locator(`[data-needs-row][data-proposal="${made.proposal}"]`)
+      await row.locator('[data-route-answer="copied"]').click()
+      await row.waitFor({ state: 'detached', timeout: 15000 })
+      must((await s.api('tasks.get', { task: made.task })).status === 'Dropped', 'the task is not Not doing')
+      await s.open(`/life/brain/review/${made.item}?tab=came`)
+      const answer = pg.locator('[data-item-answer]')
+      await answer.waitFor({ timeout: 15000 })
+      must((await answer.innerText()).includes('You answered: No one → Not doing'), 'the answer reads ' + await answer.innerText())
+      must(await answer.locator('[data-undo-answer]').count() === 1, 'there is no Undo')
+      must(!/Route/.test(await pg.locator('main, [data-item-tabs]').first().innerText().catch(() => '')) && !/Route · /.test(await pg.locator('body').innerText()), 'the Route record is listed')
+      await answer.locator('[data-undo-answer]').click()
+      await pg.locator('[data-item-answer]').waitFor({ state: 'detached', timeout: 15000 })
+      must((await s.api('tasks.get', { task: made.task })).status === 'Waiting', 'the task is not Waiting again')
+      await s.open('/life/brain')
+      await pg.locator(`[data-needs-row][data-proposal="${made.proposal}"]`).waitFor({ timeout: 15000 })
+    })
+  } finally {
+    bench(`for n in frappe.get_all("Life Task", filters={"title": ["like", "${who}%"]}, pluck="name"): frappe.delete_doc("Life Task", n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Inbox Item", filters={"title": ["like", "I179 mail ${width}%"]}, pluck="name"):
+    frappe.db.delete("Life Proposal", {"inbox_item": n})
+    frappe.delete_doc("Life Inbox Item", n, force=1, ignore_permissions=True)
+for n in frappe.get_all("Life Skill Correction", filters={"detail": ["like", "%${who}%"]}, pluck="name"): frappe.delete_doc("Life Skill Correction", n, force=1, ignore_permissions=True)`)
     await s.ctx.close()
   }
 }

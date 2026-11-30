@@ -58,8 +58,8 @@ const reloadKey = ref(0)
 
 const canRestore = computed(() => store.spaces.find((s) => s.name === item.value?.space)?.access === 'Write')
 const writable = computed(() => canRestore.value && !item.value?.is_archived)
-const pending = computed(() => item.value.proposals.filter((p) => p.status === 'Pending'))
-// The tabs (issue 118): Summary, the original (Emails n, File, Transcript), Decisions n, What came of it n. In the pane the bar is the pane's own
+const pending = computed(() => item.value.proposals.filter((p) => p.status === 'Pending' && p.kind !== 'Route'))
+// The tabs (issue 118): Summary, the original (Emails n, File, Transcript), Decisions n, Result n. In the pane the bar is the pane's own
 // (ptab=, from the tabs this item says in its meta); on the full page it is here (tab=). A link to the pending proposals opens on Decisions.
 const tabs = computed(() => itemTabs(item.value))
 const ptab = useUrlTab('tab', tabs, { fallback: () => (route.query.focus === 'pending' ? 'decisions' : null) })
@@ -93,7 +93,7 @@ async function afterDecide() {
   reloadKey.value++
   const fresh = await tryCall(() => reviewData.inbox.item_page({ item: item.value.name }))
   if (fresh) {
-    Object.assign(item.value, { came_of_it: fresh.came_of_it, related: fresh.related, status: fresh.status })
+    Object.assign(item.value, { came_of_it: fresh.came_of_it, answers: fresh.answers, related: fresh.related, status: fresh.status })
     emit('meta', { ...metaOf(item.value) })
   }
   if (!props.page) recordChanged('inbox:' + item.value.name)

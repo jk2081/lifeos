@@ -161,14 +161,19 @@ def _people_of(line) -> list:
 	return found
 
 
-def _make_copied(item, line) -> int:
-	"""A copied line makes no task: a Brain link from the email to each person and company in it, with the one line `what`."""
+def _make_copied(item, line, touched: list | None = None) -> int:
+	"""A copied line makes no task: a Brain link from the email to each person and company in it, with the one line `what`.
+	`touched` collects what each link was before, so an answer can be undone."""
 	from lifeos.library import subjects
 
 	made = 0
 	for dt, name in subjects._with_organisations([("Life Person", n) for n in _people_of(line)]):
+		where = {"from_doctype": "Life Inbox Item", "from_name": item.name, "to_doctype": dt, "to_name": name, "origin": ("in", ("Brain", "Owner"))}
+		was = frappe.db.get_value("Life Link", where, ["name", "copied", "what"], as_dict=True)
 		subjects.link(item.space, "Life Inbox Item", item.name, dt, name, "Brain")
-		row = frappe.db.get_value("Life Link", {"from_doctype": "Life Inbox Item", "from_name": item.name, "to_doctype": dt, "to_name": name, "origin": ("in", ("Brain", "Owner"))}, "name")
+		row = frappe.db.get_value("Life Link", where, "name")
+		if touched is not None and row:
+			touched.append({"name": row, "existed": bool(was), "copied": was.copied if was else 0, "what": was.what if was else None})
 		if row:
 			frappe.db.set_value("Life Link", row, {"copied": 1, "what": _words(line.get("what"))[:140]}, update_modified=False)
 			made += 1
@@ -176,13 +181,13 @@ def _make_copied(item, line) -> int:
 
 
 def _ask(item, line) -> str:
-	"""One decision on Needs you for a line the Brain is unsure of: for you, copied on, or waiting on them."""
+	"""One decision on Needs you for a line the Brain is unsure of: who needs to act, Me, Them or No one."""
 	who = line.get("who") or _("Someone")
-	guess = line.get("guess") if line.get("guess") in TASK_ROUTES + ("copied",) else "for"
+	guess = line.get("guess") if line.get("guess") in TASK_ROUTES + ("copied",) else None  # unsure: no choice is pre-set (issue 179)
 	payload = {k: v for k, v in {"who": line.get("who"), "what": line["what"], "source": line.get("source"), "waiting_on": line.get("waiting_on"), "asked_by": line.get("asked_by") or line.get("who"),
-		"names": ", ".join(line.get("names") or []) or None, "due": line.get("due"), "check_by": line.get("check_by"), "task": line.get("task"), "route": guess}.items() if v}
+		"names": ", ".join(line.get("names") or []) or None, "due": line.get("due"), "check_by": line.get("check_by"), "task": line.get("task"), "route": guess}.items() if v}  # `route` is only the suggestion
 	return frappe.get_doc({"doctype": "Life Proposal", "space": item.space, "inbox_item": item.name, "kind": "Route", "payload": frappe.as_json(payload),
-		"preview": _("{0}: {1}. For you, or copied on?").format(who, line["what"])[:140], "confidence": 0.5, "reason": _("The Brain could not tell who this is for")[:200],
+		"preview": _("{0}: {1}. Who needs to act?").format(who, line["what"])[:140], "confidence": 0.5, "reason": _("The Brain could not tell who this is for")[:200],
 		"status": "Pending"}).insert(ignore_permissions=True).name  # system: the Brain asks; only the owner's answer makes the task
 
 
@@ -201,12 +206,12 @@ def route_lines(item, summary: dict) -> dict:
 	return summary
 
 
-def _carry_out(item, line, to) -> dict:
+def _carry_out(item, line, to, touched: list | None = None) -> dict:
 	"""What a route makes for a line that was asked about: links (copied) or a task (for, waiting). A line that already has a Waiting task (the re-sort of
 	issue 164) changes that task: for puts it on the plate naming who asked, copied drops it and links the email, waiting leaves it."""
 	task = line.get("task") if line.get("task") and frappe.db.exists("Life Task", line["task"]) else None
 	if not task:
-		return {"route": to, "links": _make_copied(item, line), "task": None} if to == "copied" else {"route": to, "links": 0, "task": _make_task(item, line, to)}
+		return {"route": to, "links": _make_copied(item, line, touched), "task": None} if to == "copied" else {"route": to, "links": 0, "task": _make_task(item, line, to), "created": True}
 	doc = permissions.get_doc_checked("Life Task", task, "write")
 	if to == "for":
 		doc.update({"status": "Open", "waiting_on": None, "waiting_on_person": None, "check_by": None, "due_date": doc.due_date or today(),
@@ -215,60 +220,191 @@ def _carry_out(item, line, to) -> dict:
 	elif to == "copied":
 		doc.status = "Dropped"
 		doc.save()
-		return {"route": to, "links": _make_copied(item, line), "task": None}
+		return {"route": to, "links": _make_copied(item, line, touched), "task": None, "dropped": doc.name}
 	return {"route": to, "links": 0, "task": doc.name}
 
 
 def keep_route(item, payload: dict) -> tuple:
-	"""Keep on a Route question takes the Brain's guess (for you, unless it said otherwise)."""
-	route = payload.get("route") if payload.get("route") in ("for", "copied", "waiting") else "for"
-	out = _carry_out(item, payload, route)
-	return ("Life Task", out["task"]) if out["task"] else ("Life Inbox Item", item.name)
+	"""There is no Accept on "Who needs to act?": the owner answers Me, Them or No one (`answer_route`), so a blind accept is refused (issue 179)."""
+	frappe.throw(_("Choose who needs to act: Me, Them or No one."), title=_("Choose an answer"))
+
+
+AGENT_SOURCES = ("hermes", "chat", "agent", "claude", "assistant")
+
+
+def _owner_user(item) -> str | None:
+	return frappe.db.get_value("Life Space", item.space, "owner_user") if item.get("space") else None
+
+
+def _owner_asked(item, task) -> bool:
+	"""The task came from the owner's own instruction: one he gave through Chat, Hermes or another agent, or a task he made himself."""
+	system = (item.get("source_system") or "").lower()
+	if (item.get("instruction") or "").strip() or item.get("source_type") == "Chat" or any(w in system for w in AGENT_SOURCES):
+		return True
+	return bool(task.get("owner") and task.get("owner") == _owner_user(item) and item.get("source_type") not in ("Email", "Email Digest"))
+
+
+def _only_copied(item) -> bool:
+	"""The email's own To line is there and the owner is not on it: he was only copied. Without a To line the Brain does not know."""
+	text = f"{item.get('raw_text') or ''}\n{item.get('transcript_md') or ''}"
+	to = re.search(r"^\s*to:\s*(.+)$", text, re.I | re.M)
+	user = _owner_user(item)
+	if not to or not user:
+		return False
+	first, email = (frappe.db.get_value("User", user, ["first_name", "email"]) or (None, None))
+	line = to.group(1).lower()
+	return not any(m and m.lower() in line for m in (email, first, user))
+
+
+def guess_route(item, task, line) -> str | None:
+	"""Who needs to act, as the Brain's suggestion: "waiting" (Them) for a task the owner asked for, "for" (Me) when the sender asks the owner, "copied" (No one)
+	only when the owner was clearly just copied, None when unsure, so no choice is pre-set (issue 179)."""
+	if _owner_asked(item, task):
+		return "waiting"
+	sender = (item.get("sender") or "").lower()
+	who = (line.get("asked_by") or line.get("who") or "").split(" (")[0].strip().lower()
+	if who and sender and who in sender:
+		return "for"
+	if item.get("source_type") in ("Email", "Email Digest") and _only_copied(item):
+		return "copied"
+	return None
 
 
 def resort(space: str | None = None) -> int:
 	"""Issue 164's re-sort: each open task the Brain made from a capture and put in Waiting, which the owner did not hand off, becomes one question on Needs you
-	with the Brain's guess. It changes nothing itself. Safe to run again: a task already asked about is skipped. Returns the number of questions made."""
+	with the Brain's guess (issue 179: a better guess, and none when unsure). It changes nothing itself. Safe to run again: a task already asked about is skipped.
+	Returns the number of questions made."""
 	made = 0
 	asked = {json.loads(p or "{}").get("task") for p in frappe.get_all("Life Proposal", filters={"kind": "Route", "status": "Pending"}, pluck="payload", limit=0)}  # system: a one-off re-sort over every space
 	filters = {"status": "Waiting", "is_archived": 0, "inbox_item": ("is", "set"), "handed_off_how": ("in", ("", None))}
 	if space:
 		filters["space"] = space
-	for t in frappe.get_all("Life Task", filters=filters, fields=["name", "space", "title", "waiting_on", "inbox_item", "check_by"], limit=0):  # system: a one-off re-sort over every space
+	for t in frappe.get_all("Life Task", filters=filters, fields=["name", "space", "title", "waiting_on", "inbox_item", "check_by", "owner"], limit=0):  # system: a one-off re-sort over every space
 		if t.name in asked or not frappe.db.exists("Life Inbox Item", t.inbox_item):
 			continue
 		item = frappe.get_doc("Life Inbox Item", t.inbox_item)
 		who, _sep, what = t.title.partition(": ")
 		line = {"who": who if what else t.waiting_on, "what": what or t.title, "waiting_on": t.waiting_on, "asked_by": who if what else None, "task": t.name, "check_by": str(t.check_by) if t.check_by else None}
-		sender = (item.get("sender") or "").lower()
-		line["guess"] = "for" if what and who.split(" (")[0].lower() in sender else "copied"
+		line["guess"] = guess_route(item, t, line)
 		_ask(item, line)
 		made += 1
 	return made
 
 
+def reguess(space: str | None = None) -> int:
+	"""The questions still pending from the re-sort get the better guess (issue 179): the suggestion is set again, or cleared when the Brain is unsure.
+	Idempotent: a question that already has that suggestion is left as it is. Returns the number changed."""
+	changed = 0
+	filters = {"kind": "Route", "status": "Pending"}
+	if space:
+		filters["space"] = space
+	for p in frappe.get_all("Life Proposal", filters=filters, fields=["name", "inbox_item", "payload"], limit=0):  # system: a one-off re-guess over every space
+		data = json.loads(p.payload or "{}")
+		if not data.get("task") or not frappe.db.exists("Life Task", data["task"]) or not frappe.db.exists("Life Inbox Item", p.inbox_item):
+			continue
+		item = frappe.get_doc("Life Inbox Item", p.inbox_item)
+		task = frappe.db.get_value("Life Task", data["task"], ["owner"], as_dict=True)
+		new = guess_route(item, task, data)
+		if new == data.get("route"):
+			continue
+		data.pop("route", None)
+		if new:
+			data["route"] = new
+		frappe.db.set_value("Life Proposal", p.name, "payload", frappe.as_json(data), update_modified=False)
+		changed += 1
+	return changed
+
+
+UNDO_FIELDS = ("status", "waiting_on", "waiting_on_person", "check_by", "due_date", "asked_by", "asked_on", "completed_on")
+LINE_KEYS = ("route", "task", "linked", "moved", "moved_on")
+
+
 def answer_route(proposal: str, to: str) -> dict:
-	"""The owner's answer to an `ask` line: For me, Copied on or Waiting on them. It makes what that route makes, closes the decision and keeps the
-	answer as a correction of the skill, so the Brain learns."""
+	"""The owner's answer to "Who needs to act?": `for` (Me), `waiting` (Them) or `copied` (No one). It makes what that route makes, closes the decision and keeps the
+	answer as a correction of the skill, so the Brain learns. It keeps what it needs to undo the answer (`undo_route`)."""
 	if to not in ("for", "copied", "waiting"):
-		frappe.throw(_("Choose For me, Copied on or Waiting on them."), title=_("Choice is not valid"))
+		frappe.throw(_("Choose Me, Them or No one."), title=_("Choice is not valid"))
 	doc = permissions.get_doc_checked("Life Proposal", proposal, "write")
 	if doc.kind != "Route" or doc.status != "Pending":
 		frappe.throw(_("This question is already answered."), title=_("Already answered"))
 	item = permissions.get_doc_checked("Life Inbox Item", doc.inbox_item, "write")
 	line = json.loads(doc.payload or "{}")
-	out = _carry_out(item, line, to)
+	task = line.get("task") if line.get("task") and frappe.db.exists("Life Task", line["task"]) else None
+	undo = {"to": to, "task": task, "before": {k: (str(v) if v is not None else None) for k, v in frappe.db.get_value("Life Task", task, list(UNDO_FIELDS), as_dict=True).items()} if task else None}
+	touched = []
+	out = _carry_out(item, line, to, touched)
+	if out.get("created"):
+		undo.update(task=out["task"], created=True)
+	undo["links"] = touched
 	summary = stored(item)
 	for l in (summary or {}).get("to_act_on", []):
 		if l.get("proposal") == doc.name:
+			undo["line"] = {k: l.get(k) for k in LINE_KEYS}
 			l.update(route=to, task=out["task"], linked=out["links"] or None, moved=to, moved_on=str(now_datetime()))
 			_save(item.name, summary)
-	doc.update({"status": "Accepted", "decided_by": frappe.session.user, "decided_on": now_datetime()})
+	doc.update({"status": "Accepted", "decided_by": frappe.session.user, "decided_on": now_datetime(), "payload": frappe.as_json({**line, "route": to, "undo": undo})})
 	if out["task"]:
 		doc.update({"created_doctype": "Life Task", "created_name": out["task"]})
 	doc.flags.via_review = True  # the owner's own answer
 	doc.save()
 	_correct_route(item, line, to)
+	return out
+
+
+def undo_route(proposal: str) -> dict:
+	"""Undo an answered question: the task goes back as it was (or is removed when the answer made it), the links the answer made go, and the question is open again."""
+	doc = permissions.get_doc_checked("Life Proposal", proposal, "write")
+	data = json.loads(doc.payload or "{}")
+	undo = data.get("undo")
+	if doc.kind != "Route" or doc.status != "Accepted" or not undo:
+		frappe.throw(_("This answer cannot be undone."), title=_("Nothing to undo"))
+	item = permissions.get_doc_checked("Life Inbox Item", doc.inbox_item, "write")
+	task = undo.get("task") if undo.get("task") and frappe.db.exists("Life Task", undo["task"]) else None
+	if task and undo.get("created"):
+		permissions.get_doc_checked("Life Task", task, "write").delete()
+	elif task and undo.get("before"):
+		t = permissions.get_doc_checked("Life Task", task, "write")
+		t.update(undo["before"])
+		t.save()
+	for l in undo.get("links") or []:
+		if not frappe.db.exists("Life Link", l["name"]):
+			continue
+		if l.get("existed"):
+			frappe.db.set_value("Life Link", l["name"], {"copied": l.get("copied") or 0, "what": l.get("what")}, update_modified=False)
+		else:
+			frappe.delete_doc("Life Link", l["name"], ignore_permissions=True)  # system: the link this answer made
+	summary = stored(item)
+	for l in (summary or {}).get("to_act_on", []):
+		if l.get("proposal") == doc.name:
+			for k in LINE_KEYS:
+				l.pop(k, None)
+			l.update({k: v for k, v in (undo.get("line") or {}).items() if v is not None})
+			_save(item.name, summary)
+	data = frappe.parse_json(doc.guess) if doc.guess else {k: v for k, v in data.items() if k not in ("undo", "route")}  # as the Brain first asked it
+	doc.update({"status": "Pending", "decided_by": None, "decided_on": None, "created_doctype": None, "created_name": None, "payload": frappe.as_json(data)})
+	doc.flags.via_review = True  # the owner's own undo
+	doc.save()
+	return {"proposal": doc.name, "item": item.name}
+
+
+def answers(item_name: str) -> list:
+	"""What the owner answered on this capture's "Who needs to act?" questions, in plain words, for the Result tab: [{proposal, text, ref}]. Undo is offered
+	on each (issue 179)."""
+	out = []
+	for p in frappe.get_all("Life Proposal", filters={"inbox_item": item_name, "kind": "Route", "status": "Accepted"}, fields=["name", "payload"], order_by="decided_on asc", limit=50):
+		data = json.loads(p.payload or "{}")
+		undo = data.get("undo")
+		if not undo:
+			continue
+		task = undo.get("task") if undo.get("task") and frappe.db.exists("Life Task", undo["task"]) else None
+		title = frappe.db.get_value("Life Task", task, "title") if task else None
+		if undo["to"] == "copied":
+			text = _("You answered: No one → Not doing") if undo.get("task") else _("You answered: No one")
+		elif undo["to"] == "waiting":
+			text = _("You answered: Them → Waiting: {0}").format(title or data.get("what"))
+		else:
+			text = _("You answered: Me → For me: {0}").format(title or data.get("what"))
+		out.append({"proposal": p.name, "text": text, "ref": f"task:{task}" if task and undo["to"] != "copied" else None})
 	return out
 
 

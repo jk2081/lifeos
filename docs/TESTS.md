@@ -49,7 +49,7 @@ Every skill the app ships has a unit test, and `SETTINGS.38` opens Brain > Skill
 | Chat about this starts a new chat about the record, earlier chats about it are one line above the composer, and a thread always opens at its last message | `test_chat.TestChat` | `TODAY.104`, `TODAY.105`, `TODAY.106` |
 | What Chat makes lists the chat it came from: a page or note gets a Sources row, a task, person or event a Chat link; a deleted chat reads "A chat (deleted)"; the patch fills it in for earlier runs | `test_agents.TestMadeInChat` | `LIBRARY.59`, `TODAY.97` |
 | A person with a company address joins the one organisation whose people write from that domain (new, seen again, added in Chat, by the patch), with Undo; Everything says Organisation and Person · organisation | `test_library.TestJoinByDomain` | `LIBRARY.60` |
-| A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the Waiting on me and Waiting on others cards; a waiting task on Today from its check-by or when starred; Copied on in a person's Mentions | `test_brain.TestRoutes`, `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
+| A request to the owner is sorted four ways (plate, for, waiting, copied) or asked about; `for` names who asked, `copied` makes links and no task, the owner's answer makes the record and a skill correction; stars (Frappe's Like); the People waiting on me and I'm waiting on cards (issue 179: Me, Them, No one; FYI; Not doing; no blind Accept; Undo); a waiting task on Today from its check-by or when starred; FYI in a person's Mentions | `test_brain.TestRoutes` (the better guesses, the re-guess patch, no blind Accept, Undo), `test_skills.TestRoutesOfCapture`, `test_today.TestDashboard` | `TODAY.98`, `REVIEW.24`, `REVIEW.30`, `LIBRARY.61` |
 | the lifeos skill names every agent tool (`lifeos.api.tools`, `chats.relay`, `chats.report`) | `test_agents.TestSkillNamesAgentTools` | none (no screen) |
 | Notes and pages are one kind: the patch (dry run, nothing lost, second run changes nothing), a page is Private until shared through Frappe's sharing, a shared page is read-only to the person it is shared with, your pages of a goal and a person, the old save names | `test_library.TestYourPages` | `LIBRARY.64`, `GOALS.85` |
 | Files: search inside files (name first, then the text read from them and a transcript, one marked line), a sensitive file's text unmatched for an agent, open one in the Drawer, filters by type, area, person and date kept in the address, 10,000 files paged in the database | `test_library.TestFilesSearch` | `LIBRARY.65`, `LIBRARY.66` |
@@ -173,7 +173,7 @@ Unit tests: `test_today.py` (Today's tasks, banners, the four cycle columns of t
 - `TODAY.106` a long thread opened from History lands on its last message
 - `TODAY.108` Week › Goals: each heading is a top-level area appearing once, each row shows its path and a short date, at 390 and 1440 px
 - `TODAY.107` a task's Related tab groups what is connected by kind and offers + Link something; a goal's Related does not repeat its tasks, at 390 and 1440 px
-- `TODAY.98` a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
+- `TODAY.98` (issue 179: the cards read "People waiting on me" and "I'm waiting on", and a dropped task reads "Not doing") a task someone asked for shows "for <name> · N days"; starring a task moves it to the top; a waiting task due a check shows Nudge, Got it and Take back, and Got it marks it Done, at 390 and 1440 px
 - `TODAY.99` a Most active row opens "<name> · this week" with the records it counted, grouped by kind, and the header opens the person's page, at 390 and 1440 px
 - `TODAY.100` a task made from a digest line says "From <name>'s email · in the <digest> digest"; the email link opens that email (tinted), the digest link opens the digest on that line (tinted, fading), and Back returns to the task, at 390 and 1440 px
 - `TODAY.101` at 1440, 900, 760, 560 and 390 px, with the Drawer open or not, no two ruler labels overlap and today's label is shown
@@ -212,7 +212,7 @@ Unit tests: `test_capture.py`; `test_brain.py`; `test_gmail.py`; `test_agents.py
 - `BRAIN.13` an item filed twice with the same file shows one attachment; with two versions it shows "2 versions" and opens the older one
 - `BRAIN.14` a job filed (twice) with the fake agent is one item in the Inbox; its page shows Inputs, Outputs, the summary and the proposals
 - `BRAIN.15` an item with a file, a summary, 2 waiting proposals and 1 accepted task shows every section right
-- `BRAIN.16` accepting a proposal on the item page moves it to What came of it without a reload
+- `BRAIN.16` accepting a proposal on the item page moves it to Result without a reload
 - `BRAIN.17` the item page opens from the Inbox list, from Library and from search
 - `BRAIN.18` a user without access to the item's space gets "Not found" rather than its content
 - `BRAIN.19` the item page is one column with no sideways scroll
@@ -256,7 +256,7 @@ Unit tests: `test_capture.py`; `test_brain.py`; `test_gmail.py`; `test_agents.py
 - `BRAIN.59` Gmail's Try it searches the (fake) inbox for a word and shows the matching messages, none for a word that matches nothing, and says "No inbox is connected" with no inbox
 - `BRAIN.63` Settings > Brain > Rules lists the built-in rules in plain words; + Add a rule makes one through the form ("used 0 times"); Change > Switch off, Switch on, Delete
 - `BRAIN.69` an Activity row opens the item in the side pane with the list beside it, j and k step between rows, Open full page opens `/item/<id>`
-- `BRAIN.70` the pane's tabs are Summary, Emails 9, Decisions 0 and What came of it 0, open on Summary; `ptab=emails` opens Emails; the page has the same four tabs
+- `BRAIN.70` the pane's tabs are Summary, Emails 9, Decisions 0 and Result 0, open on Summary; `ptab=emails` opens Emails; the page has the same four tabs
 - `BRAIN.71` the Summary tab shows To act on, Updates and Reports with counts and Reports as one line; Change moves a line and its task to the plate
 - `BRAIN.72` at 390 px the pane fills the width, the tabs are there and nothing is cut off
 - `BRAIN.73` Activity lists "Hermes · you asked" for an agent's act, its drawer shows the request, the Assistant chip shows only those rows and Undo removes the person; no sideways scroll at 390 px
@@ -267,6 +267,8 @@ Unit tests: `test_capture.py`; `test_brain.py`; `test_gmail.py`; `test_agents.py
 - `BRAIN.79` a "Recently" row on a source's Rules tab opens the capture in the Drawer
 - `BRAIN.80` Activity's filters are the shared filter bar, and a chosen filter is in the address and survives a reload
 - `BRAIN.81` in a digest's Summary a line that became a task shows "→ task: <title>" (or "→ waiting on <name>: <title>"), and clicking it opens the task
+- `BRAIN.82` Needs you asks "Who needs to act?" with Me, Them and No one, the Brain's suggestion marked "suggested" and not chosen, and no Accept, at 390 and 1440 px
+- `BRAIN.83` a capture's Result reads "You answered: No one → Not doing" with Undo and no "Route"; Undo puts the task back and reopens the question, at 390 and 1440 px
 - `BRAIN.76` with no model in Flow, a question says "Chat needs an AI key" with its link to Settings › AI, and at the monthly cap Chat refuses and shows the spend
 - `BRAIN.64` a Needs you row has exactly one button, Change; Change > Not needed twice for one sender makes a drop rule without asking, and Activity says "New rule … Change"
 - `BRAIN.66` Gmail's Rules tab lists its sender rule and the two built-in rules in the order they are tried, with "used n times", marks an all-sources rule, leaves a Calendar rule off; Change > Switch off there shows off in Settings
@@ -445,7 +447,7 @@ The weekly review (Library, Tasks, Goals, Reflect and Lock), the monthly and 12-
 Unit tests: `test_review.py`
 
 - `REVIEW.1` Archive job archives done tasks; a stale open task waits in the weekly review's list of stale tasks
-- `REVIEW.2` an inbox item's pane and full review page are tabbed (Summary, the original, Decisions, What came of it), the tab in the URL
+- `REVIEW.2` an inbox item's pane and full review page are tabbed (Summary, the original, Decisions, Result), the tab in the URL
 - `REVIEW.3` the review opens from Today's banner on Library, with its period in the header; Goals cannot open before Tasks is done
 - `REVIEW.4` a meeting that matters with a linked voice note; a task made from its follow-up leaves the meeting's layer and the Revelations list
 - `REVIEW.5` a reading confirmed from Revelations shows its value on the goal's row in Goals
@@ -467,12 +469,12 @@ Unit tests: `test_review.py`
 - `REVIEW.21` when a weekly and a monthly review are both due, Review shows the weekly first, then the monthly
 - `REVIEW.22` a review left after step 2 resumes at step 2 with its decisions kept
 - `REVIEW.23` deciding each goal and locking closes the cycle with cycles.close_cycle's score and makes the next cycle with the carried goals and their lead actions
-- `REVIEW.24` Waiting on others lists each waiting task, starred first, with who, when asked and check-by; Still waiting, Got it and Drop each do what they say, at 390 and 1440 px
+- `REVIEW.24` I'm waiting on lists each waiting task, starred first, with who, when asked and check-by; Still waiting, Got it and Drop each do what they say, at 390 and 1440 px
 - `REVIEW.25` a meeting in the weekly review's week at a glance opens the event in the Drawer and the review stays
 - `REVIEW.26` in the weekly review a goal opens as the goal's Drawer layer (`?open=` names it, 480 px, full screen with Back at 390 px), Back closes it, the review stays; no SideSheet is ever in the page
 - `REVIEW.27` the same for a meeting (`?open=meeting:<event>`)
 - `REVIEW.29` on an empty space the weekly and monthly reviews show `[data-empty]` on every empty list, each with at most one action
-- `REVIEW.30` Copied on this week groups the week's copied lines by organisation (3 groups, then "N more · show"), and Make a task makes a To do task with the email as its source, at 390 and 1440 px
+- `REVIEW.30` FYI this week groups the week's copied lines by organisation (3 groups, then "N more · show"), and Make a task makes a To do task with the email as its source, at 390 and 1440 px
 - `REVIEW.28` the meetings list and Other goals open as dialogs, and a meeting opened from the list is a Drawer layer
 
 ### Settings (`tools/acceptance/settings.mjs`, 42 checks)

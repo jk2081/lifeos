@@ -488,6 +488,7 @@ def item_page(item: str):
 	out["space_name"] = frappe.db.get_value("Life Space", doc.space, "space_name") or doc.space
 	out["filed_by_agent"] = permissions.is_agent(doc.owner)
 	out["came_of_it"] = item_page.came_of_it(doc)
+	out["answers"] = asks.answers(doc.name) if not permissions.is_agent() else []  # the owner's answers to "Who needs to act?", each with Undo (issue 179)
 	out["related"] = item_page.related(doc)
 	return out
 

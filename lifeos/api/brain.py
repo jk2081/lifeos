@@ -20,7 +20,7 @@ from lifeos.skills import lessons
 MAX_ROWS = 7
 SECONDS_EACH = 20  # the guess at how long one decision takes: "about 2 minutes" for 7
 # the kind as a person says it: a Reading is "Read later" (the mockup's word)
-KIND_LABEL = {"Reading": "Read later", "New Subject": "New page", "Same Subject": "Same as?", "Route": "For you?"}
+KIND_LABEL = {"Reading": "Read later", "New Subject": "New page", "Same Subject": "Same as?", "Route": "Who needs to act?"}
 
 
 def kind_label(kind):
@@ -128,6 +128,15 @@ def answer_route(proposal: str, to: str):
 	from lifeos.brain import asks
 
 	return asks.answer_route(proposal, to)
+
+
+@frappe.whitelist(methods=["POST"])
+def undo_route(proposal: str):
+	"""Undo the owner's answer to "Who needs to act?" (issue 179): the task goes back as it was and the question is open again."""
+	permissions.require_login()
+	from lifeos.brain import asks
+
+	return asks.undo_route(proposal)
 
 
 def minutes(n):

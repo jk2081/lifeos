@@ -1,5 +1,5 @@
 // The tabs of an inbox item, in its pane and on its page (issue 118): Summary, then the original (Emails n for a digest, File, Transcript or
-// Original), Decisions n and What came of it n. The tab is in the URL (ptab= in the pane, tab= on the page).
+// Original), Decisions n and Result n. The tab is in the URL (ptab= in the pane, tab= on the page).
 
 // the emails of a digest: its list items, not those under "Left out"
 export function emailCount(text) {
@@ -24,9 +24,9 @@ const LABEL = { emails: 'Emails', file: 'File', transcript: 'Transcript', origin
 export function itemTabs(item) {
   if (!item) return []
   const key = originalKey(item)
-  const pending = item.proposals.filter((p) => p.status === 'Pending').length
+  const pending = item.proposals.filter((p) => p.status === 'Pending' && p.kind !== 'Route').length
   return [{ value: 'summary', label: 'Summary' },
     { value: key, label: LABEL[key], ...(key === 'emails' ? { count: emailCount(item.raw_text), noun: 'emails' } : {}) },
     { value: 'decisions', label: 'Decisions', count: pending, noun: 'decisions' },
-    { value: 'came', label: 'What came of it', count: item.came_of_it?.length ?? 0, noun: 'records' }]
+    { value: 'came', label: 'Result', count: (item.came_of_it?.length ?? 0) + (item.answers?.length ?? 0), noun: 'records' }]
 }

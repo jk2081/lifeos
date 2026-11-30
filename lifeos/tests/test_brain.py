@@ -1651,10 +1651,10 @@ class TestRoutes(SkillCase):
 		item = self.run_four()
 		props = frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route", "status": "Pending"}, fields=["name", "preview"])
 		self.assertEqual(len(props), 1)
-		self.assertIn("For you, or copied on?", props[0].preview)
+		self.assertIn("Who needs to act?", props[0].preview)
 		self.assertFalse(frappe.db.exists("Life Task", {"inbox_item": item.name, "title": ("like", "Ravi Singh%")}))
 		row = [r for r in brain.needs_you(PRIVATE)["rows"] if r["proposal"] == props[0].name][0]
-		self.assertEqual((row["kind"], row["kind_label"]), ("Route", "For you?"))
+		self.assertEqual((row["kind"], row["kind_label"]), ("Route", "Who needs to act?"))
 
 	def test_answering_for_me_makes_the_task_and_a_correction_of_the_skill(self):
 		item = self.run_four()
@@ -1680,12 +1680,19 @@ class TestRoutes(SkillCase):
 		out = asks.answer_route(proposal2, "waiting")
 		self.assertEqual(frappe.db.get_value("Life Task", out["task"], ["status", "waiting_on_person"]), ("Waiting", self.people["Ravi Singh"].name))
 
-	def test_keep_on_the_question_takes_the_brains_guess(self):
+	def test_keep_on_the_question_is_refused_and_accept_all_leaves_it(self):
+		# issue 179: "Who needs to act?" has no blind Accept
 		item = self.run_four()
 		proposal = frappe.get_doc("Life Proposal", frappe.get_all("Life Proposal", filters={"inbox_item": item.name, "kind": "Route"}, pluck="name")[0])
 		from lifeos.brain import proposals
 
-		self.assertEqual(proposals.apply("Route", json.loads(proposal.payload), item)[0], "Life Task")
+		with self.assertRaises(frappe.ValidationError):
+			proposals.apply("Route", json.loads(proposal.payload), item)
+		frappe.set_user(OWNER)
+		from lifeos.api import review
+
+		review.decide_all(item.name, "accept")
+		self.assertEqual(frappe.db.get_value("Life Proposal", proposal.name, "status"), "Pending")
 
 	def test_resort_asks_once_for_each_waiting_task_and_changes_nothing(self):
 		item = self.capture("Sarwan asks.", title="Sarwan asks", sender="Sarwan Rao <sarwan@x.example>")
@@ -1701,6 +1708,59 @@ class TestRoutes(SkillCase):
 		out = asks.answer_route(proposal.name, "for")
 		self.assertEqual(out["task"], t.name)
 		self.assertEqual(frappe.db.get_value("Life Task", t.name, ["status", "asked_by"]), ("Open", self.people["Sarwan Rao"].name))
+
+
+	def waiting_task(self, title, item, **values):
+		return self.make("Life Task", title=title, status="Waiting", waiting_on="Prerna David", inbox_item=item.name, check_by=today(), **values)
+
+	def question_of(self, item):
+		return frappe.get_all("Life Proposal", filters={"kind": "Route", "inbox_item": item.name}, fields=["name", "payload"])[0]
+
+	def test_resort_guesses_them_for_the_owners_instruction_me_for_a_request_and_nothing_when_unsure(self):
+		# issue 179
+		hermes = self.capture("Await the review from Prerna.", title="Hermes instruction", source_type="Message", source_system="hermes", instruction="Await the review from Prerna", sender="")
+		mine = self.waiting_task("Await the stock review from Prerna", hermes)
+		asked = self.capture("Sarwan asks.", title="Sarwan asks 179", sender="Sarwan Rao <sarwan@x.example>")
+		self.waiting_task("Sarwan Rao: confirm the estimate", asked)
+		unsure = self.capture("Something.", title="Unsure 179", sender="digest@gmail.example")
+		self.waiting_task("Ghatia lot selection", unsure)
+		self.assertEqual(asks.resort(PRIVATE), 3)
+		self.assertEqual(json.loads(self.question_of(hermes).payload)["route"], "waiting")
+		self.assertEqual(json.loads(self.question_of(asked).payload)["route"], "for")
+		self.assertNotIn("route", json.loads(self.question_of(unsure).payload))
+		self.assertEqual(mine.name, json.loads(self.question_of(hermes).payload)["task"])
+
+	def test_the_patch_reguesses_pending_questions_and_is_idempotent(self):
+		item = self.capture("Await the review.", title="Hermes 179b", source_type="Message", source_system="hermes", instruction="Await it", sender="")
+		self.waiting_task("Await the stock review from Prerna", item)
+		asks.resort(PRIVATE)
+		q = self.question_of(item)
+		data = json.loads(q.payload)
+		data["route"] = "copied"  # what the first re-sort did to every one
+		frappe.db.set_value("Life Proposal", q.name, "payload", json.dumps(data))
+		self.assertEqual(asks.reguess(PRIVATE), 1)
+		self.assertEqual(json.loads(self.question_of(item).payload)["route"], "waiting")
+		self.assertEqual(asks.reguess(PRIVATE), 0)
+
+	def test_undo_of_an_answered_question_restores_the_task_and_reopens_it(self):
+		item = self.capture("Sarwan asks.", title="Sarwan asks undo", sender="Sarwan Rao <sarwan@x.example>")
+		t = self.waiting_task("Sarwan Rao: confirm the estimate", item)
+		asks.resort(PRIVATE)
+		q = self.question_of(item)
+		before = frappe.db.get_value("Life Task", t.name, ["status", "waiting_on", "check_by", "completed_on"])
+		frappe.set_user(OWNER)
+		asks.answer_route(q.name, "copied")  # No one: the task is Not doing
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, "status"), "Dropped")
+		self.assertEqual(asks.answers(item.name)[0]["text"], "You answered: No one → Not doing")
+		asks.undo_route(q.name)
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, ["status", "waiting_on", "check_by", "completed_on"]), before)
+		self.assertEqual(frappe.db.get_value("Life Proposal", q.name, "status"), "Pending")
+		self.assertEqual(asks.answers(item.name), [])
+		asks.answer_route(q.name, "for")  # and it can be answered again
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, "status"), "Open")
+		self.assertTrue(asks.answers(item.name)[0]["text"].startswith("You answered: Me → For me: "))
+		asks.undo_route(q.name)
+		self.assertEqual(frappe.db.get_value("Life Task", t.name, "status"), "Waiting")
 
 
 class TestSummaryLines(SkillCase):

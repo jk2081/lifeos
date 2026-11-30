@@ -228,7 +228,7 @@ async function carry() {
 }
 // Drop: not doing it, kept and findable (Archive on a task is merged into this)
 async function drop() {
-  if (await tryCall(() => itemData.tasks.set_status({ task: props.name, status: 'Dropped' }), 'Dropped. It is kept, and you can still find it.')) {
+  if (await tryCall(() => itemData.tasks.set_status({ task: props.name, status: 'Dropped' }), 'Not doing. It is kept, and you can still find it.')) {
     emit('changed', null)
     emit('close')
   }

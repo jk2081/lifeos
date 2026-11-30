@@ -327,7 +327,7 @@ def waiting_card(space, label=None):
 		parts.append({"text": _("{0} late").format(w["past"]), "open": "list:waiting-overdue", "tone": "warn"})
 	if w["looks_done"]:
 		parts.append({"text": _("{0} looks done").format(w["looks_done"]), "open": "list:waiting", "tone": "ok"})
-	return card("waiting", label or _("Waiting on others"), w["n"], None if parts else (_("on someone else") if w["n"] else None), "list:waiting" if w["n"] else None, parts=parts)
+	return card("waiting", label or _("I'm waiting on"), w["n"], None if parts else (_("on someone else") if w["n"] else None), "list:waiting" if w["n"] else None, parts=parts)
 
 
 def filed_card(space, view, start, end):
@@ -383,13 +383,13 @@ def asked_card(space):
 	"""Waiting on me: open tasks someone asked the owner for; the oldest one, amber after three days."""
 	rows = asked_of_me(space)
 	sub = _("oldest {0} days · {1}").format(rows[0]["days"], _first_name(rows[0]["who"]).split(" ")[0]) if rows else None
-	return card("asked", _("Waiting on me"), len(rows), sub, "list:waiting-on-me" if rows else None, tone="warn" if rows and rows[0]["days"] > ASKED_AMBER_DAYS else None)
+	return card("asked", _("People waiting on me"), len(rows), sub, "list:waiting-on-me" if rows else None, tone="warn" if rows and rows[0]["days"] > ASKED_AMBER_DAYS else None)
 
 
 def waiting_on_others_card(space):
 	w = waiting(space)
 	sub = _("{0} to check today").format(w["due"]) if w["due"] else (_("on someone else") if w["n"] else None)
-	return card("waiting", _("Waiting on others"), w["n"], sub, ("list:waiting-due" if w["due"] else "list:waiting") if w["n"] else None, tone="warn" if w["due"] else None)
+	return card("waiting", _("I'm waiting on"), w["n"], sub, ("list:waiting-due" if w["due"] else "list:waiting") if w["n"] else None, tone="warn" if w["due"] else None)
 
 
 def plate_rows(space, on, limit=LIST_MAX):
@@ -522,7 +522,7 @@ def waiting_panel(space):
 	rows = _l_waiting(space, "all")["rows"]
 	shown = [row(f"{r['who']} · {r['title']}", _("late") if r.get("late") and r.get("group") != "looks_done" else (_short(r["check_by"]) if r.get("check_by") else None), r["ref"],
 		tone="warn" if r.get("late") and r.get("group") != "looks_done" else None) for r in rows[:PANEL_ROWS]]
-	return panel("waiting", _("Waiting on others"), shown, more=_more(rows, "list:waiting"))
+	return panel("waiting", _("I'm waiting on"), shown, more=_more(rows, "list:waiting"))
 
 
 def goals_due_panel(space, start, end):
@@ -772,14 +772,14 @@ def _l_waiting(space, which):
 		flat = [r for r in flat if r["late"] and r["group"] != "looks_done"]
 	elif which == "due":
 		flat = [r for r in flat if r["check_by"] and getdate(r["check_by"]) <= now]
-	title = {"all": _("Waiting on others"), "past": _("Late"), "due": _("Check today")}[which]
+	title = {"all": _("I'm waiting on"), "past": _("Late"), "due": _("Check today")}[which]
 	rows = [row(r["title"], _("{0} · check by {1}").format(r["who"], _short(r["check_by"])) if r["check_by"] else r["who"], f"task:{r['name']}", tone="warn" if r["late"] and r["group"] != "looks_done" else None,
 		**{k: r[k] for k in ("who", "person", "check_by", "how", "group", "action", "note", "nudges", "late")}, task=r["name"]) for r in flat]
 	return {"title": title, "rows": rows, "grouped": which == "all", "group_order": [*handoff.GROUPS]}
 
 
 def _l_asked(space):
-	return {"title": _("Waiting on me"), "rows": [row(r["title"], _("for {0} · {1}").format(r["who"], _("1 day") if r["days"] == 1 else _("{0} days").format(r["days"])), f"task:{r['name']}", task=r["name"],
+	return {"title": _("People waiting on me"), "rows": [row(r["title"], _("for {0} · {1}").format(r["who"], _("1 day") if r["days"] == 1 else _("{0} days").format(r["days"])), f"task:{r['name']}", task=r["name"],
 		tone="warn" if r["days"] > ASKED_AMBER_DAYS else None) for r in asked_of_me(space)]}
 
 

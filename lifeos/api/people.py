@@ -67,7 +67,7 @@ def _mentions(space, person, limit=MENTION_CAP, linked=()):
 		key = ("Life Task", t.name)
 		row = found.setdefault(key, {"doctype": "Life Task", "name": t.name, "kind": "Task", "title": t.title, "date": str(t.creation.date()), "at": str(t.modified),
 			"how": None, "ref": "task:" + t.name})
-		row["how"] = row["how"] or "Waiting on them"
+		row["how"] = row["how"] or "Waiting"
 	rows = sorted(found.values(), key=lambda r: (r["date"], r["at"]), reverse=True)
 	return rows[:limit], len(rows)
 

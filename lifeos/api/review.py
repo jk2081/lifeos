@@ -72,7 +72,7 @@ def decide_all(item: str, decision: str):
 		frappe.throw(_("decision must be accept or reject."), title=_("Unknown decision"))
 	doc = permissions.get_doc_checked("Life Inbox Item", item, "write")
 	done, errors = [], []
-	for name in frappe.get_list("Life Proposal", filters={"inbox_item": doc.name, "status": "Pending"}, pluck="name", order_by="sort_order asc, creation asc"):
+	for name in frappe.get_list("Life Proposal", filters={"inbox_item": doc.name, "status": "Pending", "kind": ("!=", "Route")}, pluck="name", order_by="sort_order asc, creation asc"):  # "Who needs to act?" is never answered blind (issue 179)
 		prop = frappe.get_doc("Life Proposal", name)
 		frappe.db.savepoint("lifeos_decide")
 		try:

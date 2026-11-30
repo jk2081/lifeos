@@ -491,7 +491,7 @@ class TestDashboard(LifeTestCase):
 		self.make("Life Task", title="i164 order", status="Open", due_date=self.now, asked_by=kunal.name, asked_on=add_days(self.now, -2))
 		self.make("Life Task", title="i164 own", status="Open", due_date=self.now)
 		card = {c["key"]: c for c in dash.get("day", space=PRIVATE)["cards"]}["asked"]
-		self.assertEqual((card["label"], card["value"], card["sub"], card["tone"]), ("Waiting on me", 2, "oldest 6 days · Sarwan", "warn"))
+		self.assertEqual((card["label"], card["value"], card["sub"], card["tone"]), ("People waiting on me", 2, "oldest 6 days · Sarwan", "warn"))
 		plate = dash.get("day", space=PRIVATE)["panels"][0]["rows"]
 		self.assertEqual([r["mark"] for r in plate[:2]], ["for Sarwan Rao · 6 days", "for Kunal Minotra · 2 days"])  # those others wait on, oldest first, then the rest
 		self.assertIsNone(plate[2]["mark"])

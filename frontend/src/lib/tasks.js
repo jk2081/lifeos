@@ -2,12 +2,12 @@ import { diffDays, short } from './dates'
 
 export const OPEN = ['Open', 'Doing', 'Waiting']
 // What a status is called on screen: the stored `Open` is shown as To do
-export const STATUS_LABEL = { Open: 'To do', Doing: 'Doing', Waiting: 'Waiting', Done: 'Done', Someday: 'Someday', Dropped: 'Dropped' }
+export const STATUS_LABEL = { Open: 'To do', Doing: 'Doing', Waiting: 'Waiting', Done: 'Done', Someday: 'Someday', Dropped: 'Not doing' }
 
 // The badge at the right of a task row, as in the mockups: { theme, text } for frappe-ui's Badge.
 export function taskPill(t, today) {
   if (t.status === 'Done') return { theme: 'green', text: 'Done' }
-  if (t.status === 'Dropped') return { theme: 'gray', text: 'Dropped' }
+  if (t.status === 'Dropped') return { theme: 'gray', text: 'Not doing' }
   if (t.due_date && t.due_date < today) {
     const n = diffDays(today, t.due_date)
     return { theme: 'red', text: `Overdue ${n} day${n === 1 ? '' : 's'}`, shortText: `${n} day${n === 1 ? '' : 's'}` }
