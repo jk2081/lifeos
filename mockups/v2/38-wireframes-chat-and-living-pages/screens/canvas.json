@@ -1,0 +1,272 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-30T00:55:33Z"
+ },
+ "title": "Life OS web: Needs you, rules from Chat, Stuck and areas",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "current",
+   "name": "Current design"
+  },
+  {
+   "id": "wire",
+   "name": "Wireframes: chat and living pages"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Brain: Needs you, one button per row",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W2-WhoActs.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Who acts? menu open",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W3-Email.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Click a row: the drawer opens that email",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W4-ChatRule.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Chat: say a rule in your own words",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W5-Today.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Today: the Stuck card",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W6-Stuck.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Stuck, grouped by area and part",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W7-StuckItem.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Click a Stuck row: the decision opens",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W8-ByArea.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "Goals by area: the map",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "W9-Rules.dc.html": {
+   "x": 1520,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings: rules in plain words",
+   "is_interactive": true,
+   "page": "current"
+  },
+  "F1-Today.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Chat with Your day beside it",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F2-Life.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The Life page: a living page the Brain keeps",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F3-Item.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Click a line: that item opens beside the page",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F4-Week.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "This week: a living page",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F5-Stuck.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Stuck: a living page grouped by area",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F6-Versions.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Versions: the weekly review compares the Life page",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "F7-NewPage.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Ask for a page and it stays, pinned and live",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "P1-PhoneChat.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: the chat, with Your day pulled up",
+   "is_interactive": true,
+   "page": "wire"
+  },
+  "P2-PhoneLife.dc.html": {
+   "x": 470,
+   "y": 2640,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: the Life page",
+   "is_interactive": true,
+   "page": "wire"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "W2-WhoActs.dc.html",
+  "W3-Email.dc.html",
+  "W4-ChatRule.dc.html",
+  "W5-Today.dc.html",
+  "W6-Stuck.dc.html",
+  "W7-StuckItem.dc.html",
+  "W8-ByArea.dc.html",
+  "W9-Rules.dc.html",
+  "F1-Today.dc.html",
+  "F2-Life.dc.html",
+  "F3-Item.dc.html",
+  "F4-Week.dc.html",
+  "F5-Stuck.dc.html",
+  "F6-Versions.dc.html",
+  "F7-NewPage.dc.html",
+  "P1-PhoneChat.dc.html",
+  "P2-PhoneLife.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": -300,
+   "text": "1 \u00b7 Brain \u203a Needs you: one button, and a click opens the email",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "current"
+  },
+  "row2": {
+   "x": 0,
+   "y": 1020,
+   "text": "2 \u00b7 Rules in Chat, Today's Stuck card, the Stuck list",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "current"
+  },
+  "row3": {
+   "x": 0,
+   "y": 2340,
+   "text": "3 \u00b7 The area map, and rules in Settings",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "current"
+  },
+  "about": {
+   "x": 0,
+   "y": 3760,
+   "w": 640,
+   "fill": "blue",
+   "text": "Press Play on the first screen to click through. People, areas and email subjects are from your Life OS; the email text, ages and counts are examples.",
+   "page": "current"
+  },
+  "wrow1": {
+   "x": 0,
+   "y": -300,
+   "text": "1 \u00b7 Chat with Your day, the Life page, an item, This week",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "wire"
+  },
+  "wrow2": {
+   "x": 0,
+   "y": 1020,
+   "text": "2 \u00b7 Stuck, versions as the review, asking for a page",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "wire"
+  },
+  "wrow3": {
+   "x": 0,
+   "y": 2340,
+   "text": "3 \u00b7 Phone",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "wire"
+  },
+  "wabout": {
+   "x": 0,
+   "y": 3704,
+   "w": 640,
+   "fill": "orange",
+   "page": "wire",
+   "text": "Wireframes: grey boxes, real words. Chat and Your day are where you act; Life, This week, Stuck and pages you ask for are living pages the Brain keeps. Press Play on the first screen."
+  }
+ },
+ "designSystems": []
+}
